@@ -53,8 +53,11 @@ class _ShopScreenState extends State<ShopScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Flexible(
-                      child: CoinLabel(widget.assets.records.coins, size: 24),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: CoinLabel(widget.assets.records.coins, size: 24),
+                      ),
                     ),
                   ],
                 ),

@@ -1,38 +1,121 @@
-# 학교 부수기
+<div align="center">
 
-방학이라 텅 빈 학교를 9가지 도구로 부수는 Flutter 게임.
+# 🏫 학교 부수기
 
-## 실행
+**방학이라 텅 빈 학교, 마음껏 부숴보세요.**
 
-```
+망치부터 고양이 발, 운석까지 9가지 도구로 학교를 무너뜨리는 Flutter 게임
+
+![Flutter](https://img.shields.io/badge/Flutter-3.41-02569B?logo=flutter&logoColor=white)
+![Dart](https://img.shields.io/badge/Dart-3.11-0175C2?logo=dart&logoColor=white)
+![Platform](https://img.shields.io/badge/Android%20%7C%20iOS%20%7C%20Web-23483D)
+
+<img src="docs/images/meteor.png" width="720" alt="운석이 학교 한가운데 떨어져 건물이 무너지는 장면">
+
+</div>
+
+## 이런 게임이에요
+
+- **진짜로 무너져요.** 아래층을 부수면 위층이 통째로 내려앉아요.
+- **연달아 부술수록 점수가 커져요.** 최대 8배까지 올라가요.
+- **특별한 교실이 있어요.** 과학실은 연쇄 폭발하고, 교무실은 시험지를 뿜어내요.
+- **코인으로 도구를 키워요.** 새 도구를 해금하고 5레벨까지 강화할 수 있어요.
+- **끝나면 성적표가 나와요.** 파괴율에 따라 수, 우, 미, 양, 가를 받아요.
+- **자유 모드도 있어요.** 시간제한 없이 부수기만 할 수 있어요.
+
+## 게임 장면
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/paw.png" alt="거대한 고양이 발이 초등학교를 내려치는 장면"></td>
+    <td width="50%"><img src="docs/images/tornado.png" alt="회오리가 밤의 고등학교를 훑고 지나가는 장면"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>냥펀치</b></td>
+    <td align="center"><b>회오리</b></td>
+  </tr>
+</table>
+
+<div align="center">
+<img src="docs/images/laser.png" width="720" alt="UFO 레이저로 고등학교를 가로로 자르는 장면">
+
+**UFO 레이저로 건물 자르기**
+</div>
+
+<br>
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/images/title.png" alt="학교를 고르는 첫 화면"></td>
+    <td width="33%"><img src="docs/images/shop.png" alt="도구를 해금하고 강화하는 도구 창고"></td>
+    <td width="33%"><img src="docs/images/result.png" alt="파괴율 100%로 수를 받은 철거 성적표"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>학교 고르기</b></td>
+    <td align="center"><b>도구 창고</b></td>
+    <td align="center"><b>철거 성적표</b></td>
+  </tr>
+</table>
+
+## 학교
+
+| 학교 | 특징 | 제한 시간 |
+|---|---|---:|
+| 와르르초등학교 | 아담한 3층 | 45초 |
+| 우지끈중학교 | 4층에 체육관까지 | 60초 |
+| 폭삭고등학교 | 5층짜리 대형 학교 | 75초 |
+
+## 도구
+
+| 도구 | 쓰는 법 | 해금 |
+|---|---|---:|
+| 🔨 망치 | 누르고 있으면 계속 내려쳐요 | 기본 |
+| ⚫ 철거공 | 좌우로 흔들어서 휘둘러요 | 기본 |
+| 💣 폭탄 | 아래층에 붙이면 위층까지 무너져요 | 기본 |
+| 🖍️ 분필탄 | 분필 미사일 10발이 날아가요 | 300 |
+| 🐾 냥펀치 | 하늘에서 거대한 고양이 발이 내려와요 | 800 |
+| 🛸 레이저 | 그은 자리대로 건물이 잘려요 | 1,500 |
+| 🌪️ 회오리 | 학교를 훑고 지나가요 | 2,200 |
+| 🌋 지진 | 1층부터 금이 가요 | 3,000 |
+| ☄️ 운석 | 제일 센 한 방이에요 | 4,500 |
+
+총점 100점마다 코인 1개를 받아요(자유 모드 제외).
+
+PC에서는 숫자키 `1`~`9`로 도구를 고르고, `P`로 멈추고, `M`으로 소리를 꺼요.
+
+## 실행하기
+
+```bash
+git clone https://github.com/jjoowoo20/SchoolBOOM.git
+cd SchoolBOOM
+flutter pub get
 flutter run            # 연결된 휴대폰이나 에뮬레이터
 flutter run -d chrome  # 브라우저
-flutter test
 ```
 
-## 구조
+테스트는 `flutter test`로 돌려요.
+
+## 어떻게 무너지나요?
+
+학교는 작은 칸들로 이루어져 있어요. 칸이 부서질 때마다 땅에서부터 받침을 다시 따라가요. 땅과 끊기거나 받침에서 9칸 넘게 튀어나온 부분은 덩어리로 떨어지고, 빠르게 떨어질수록 부딪히면서 더 많이 부서져요.
+
+<details>
+<summary><b>코드 구조</b></summary>
 
 | 위치 | 내용 |
 |---|---|
-| `lib/game/config.dart` | 학교, 도구, 제한 시간, 내구도 같은 조절 값 |
-| `lib/game/school.dart` | 학교를 12px 칸 격자로 만들기 |
-| `lib/game/engine.dart`, `entities.dart` | 규칙과 물리. 화면과 분리돼 있어 테스트로 돌릴 수 있음 |
+| `lib/game/config.dart` | 학교, 도구, 제한 시간, 내구도, 가격, 강화 효과 |
+| `lib/game/school.dart` | 학교를 칸 격자로 만들기 |
+| `lib/game/engine.dart`, `entities.dart` | 규칙과 물리. 화면과 분리돼 있어 따로 테스트할 수 있음 |
 | `lib/game/school_art.dart`, `renderer.dart` | 그리기 |
 | `lib/game/sound.dart` | 효과음 재생 |
-| `lib/ui/` | 메뉴, 게임 화면, 도구함, 도구 창고, 성적표 |
+| `lib/data/records.dart` | 최고 점수, 코인, 도구 레벨 저장 |
+| `lib/ui/` | 메뉴, 게임 화면, 도구 창고, 성적표 |
 | `tool/make_sounds.mjs` | 효과음 합성 (`node tool/make_sounds.mjs`) |
 | `web_prototype/` | 처음 만든 웹 초안 (`index.html`을 열면 실행) |
 
-## 코인과 도구
+</details>
 
-한 판이 끝나면 총점 100점마다 코인 1개를 받는다(자유 모드는 제외). 망치, 철거공, 폭탄은
-처음부터 쓸 수 있고 나머지는 도구 창고에서 해금한다. 모든 도구는 5레벨까지 강화된다.
-가격은 `config.dart`의 `Tool`, 레벨 효과는 `powerAt`, `reachAt`, `cooldownAt`에서 바꾼다.
+---
 
-## 무너짐 계산
-
-무너짐은 칸이 부서질 때마다 땅에서부터 받침을 다시 따라가서 계산한다. 땅과
-끊기거나 받침에서 9칸 넘게 튀어나온 부분은 덩어리로 떨어진다.
-
-제목과 간판 글꼴(Black Han Sans)은 처음 실행할 때 인터넷에서 받아온다. 오프라인이면
-기본 글꼴로 나온다.
+제목 글꼴은 [Black Han Sans](https://fonts.google.com/specimen/Black+Han+Sans)(SIL OFL 1.1)예요. 처음 실행할 때 인터넷에서 받아오고, 오프라인이면 기본 글꼴로 나와요.

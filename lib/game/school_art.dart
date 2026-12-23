@@ -145,12 +145,7 @@ void _paintSchool(Canvas c, School s) {
         c,
         room.label,
         Offset(w.x * cell + 42, y + 6.5),
-        const TextStyle(
-          fontSize: 11,
-          height: 1,
-          fontWeight: FontWeight.w800,
-          color: Colors.white,
-        ),
+        display(12, Colors.white),
         48,
       );
     }

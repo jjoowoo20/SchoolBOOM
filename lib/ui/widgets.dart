@@ -48,7 +48,9 @@ class BoardButton extends StatelessWidget {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(9),
     );
-    const text = TextStyle(fontSize: 16, fontWeight: FontWeight.w700);
+    final text = Theme.of(
+      context,
+    ).textTheme.labelLarge!.copyWith(fontSize: 16, fontWeight: FontWeight.w700);
     const size = Size(48, 48);
     final child = Text(label, textAlign: TextAlign.center);
     return primary
