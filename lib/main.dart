@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'data/records.dart';
 import 'game/config.dart';
+import 'game/custom_school.dart';
 import 'game/school_art.dart';
 import 'game/sound.dart';
 import 'ui/theme.dart';
@@ -21,8 +22,9 @@ void main() {
 
 /// 게임 전체에서 함께 쓰는 것들.
 class GameAssets {
-  GameAssets(this.arts, this.records, this.sound);
-  final List<SchoolArt> arts;
+  GameAssets(this.thumbs, this.records, this.sound);
+  final List<SchoolArt> thumbs; // 기본 학교들의 작은 그림
+  final Map<int, SchoolArt> customThumbs = {}; // 직접 만든 학교 번호 → 작은 그림
   final Records records;
   final SoundBoard sound;
 
@@ -36,9 +38,25 @@ class GameAssets {
       debugPrint('글꼴을 못 받아 기본 글꼴을 씁니다: $e');
     }
     final records = await Records.load();
-    final arts = [for (final s in stages) await SchoolArt.paint(s)];
+    final thumbs = [for (final s in stages) await SchoolArt.thumbnail(s)];
     final sound = SoundBoard(muted: records.muted)..load(); // 소리는 기다리지 않는다
-    return GameAssets(arts, records, sound);
+    final assets = GameAssets(thumbs, records, sound);
+    for (final c in records.customs) {
+      assets.customThumbs[c.id] = await SchoolArt.thumbnail(c.toStage());
+    }
+    return assets;
+  }
+
+  Future<void> saveCustom(CustomSchool c) async {
+    final art = await SchoolArt.thumbnail(c.toStage());
+    records.saveCustom(c);
+    customThumbs.remove(c.id)?.dispose();
+    customThumbs[c.id] = art;
+  }
+
+  void deleteCustom(int id) {
+    records.deleteCustom(id);
+    customThumbs.remove(id)?.dispose();
   }
 }
 

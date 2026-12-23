@@ -19,15 +19,20 @@ class SchoolArt {
   final Stage stage;
   final ui.Image image;
 
-  static Future<SchoolArt> paint(Stage stage) async {
+  void dispose() => image.dispose();
+
+  /// 목록과 미리보기에 쓰는 작은 그림. 메모리를 아끼려고 따로 그린다.
+  static Future<SchoolArt> thumbnail(Stage stage) => paint(stage, scale: .6);
+
+  static Future<SchoolArt> paint(Stage stage, {double scale = artScale}) async {
     final rec = ui.PictureRecorder();
-    final canvas = Canvas(rec)..scale(artScale);
+    final canvas = Canvas(rec)..scale(scale);
     _paintSchool(canvas, School.build(stage));
     _paintCracks(canvas);
     final pic = rec.endRecording();
     final image = await pic.toImage(
-      (worldW * artScale).round(),
-      ((ground + cell) * artScale).round(),
+      (worldW * scale).round(),
+      ((ground + cell) * scale).round(),
     );
     pic.dispose();
     return SchoolArt._(stage, image);
@@ -73,6 +78,72 @@ void _paintCracks(Canvas c) {
   }
 }
 
+/// 소재마다 다른 벽 무늬.
+void _texture(Canvas c, Build build, Block b, int top, Random rng) {
+  final x0 = b.x * cell, x1 = (b.x + b.w) * cell, y0 = top * cell;
+  final dark = _fill(const Color(0x0E000000));
+  final line = Paint()..strokeWidth = 1.4;
+  c.save();
+  c.clipRect(Rect.fromLTRB(x0, y0, x1, ground));
+  switch (build) {
+    case Build.wood: // 가로 널빤지와 옹이
+      line.color = const Color(0x40402000);
+      for (var y = y0; y < ground; y += 8) {
+        c.drawLine(Offset(x0, y), Offset(x1, y), line);
+        for (var x = x0 + rng.nextDouble() * 70; x < x1; x += 70) {
+          c.drawLine(Offset(x, y), Offset(x, y + 8), line);
+          if (rng.nextDouble() < .3) {
+            c.drawCircle(Offset(x + 20, y + 4), 1.6, _fill(line.color));
+          }
+        }
+      }
+    case Build.brick:
+      for (var y = y0; y < ground; y += 6) {
+        for (var x = x0 + (y ~/ 6).isOddOffset; x < x1 - 5; x += 12) {
+          if (rng.nextDouble() < .55) {
+            c.drawRect(Rect.fromLTWH(x, y, 11, 5), dark);
+          }
+        }
+      }
+    case Build.concrete: // 거푸집 이음매와 구멍
+      line.color = const Color(0x24000000);
+      for (var y = y0; y < ground; y += 36) {
+        c.drawLine(Offset(x0, y), Offset(x1, y), line);
+        for (var x = x0; x < x1; x += 48) {
+          c.drawLine(Offset(x, y), Offset(x, y + 36), line);
+          c.drawCircle(Offset(x + 8, y + 8), 1.7, _fill(line.color));
+          c.drawCircle(Offset(x + 40, y + 28), 1.7, _fill(line.color));
+        }
+      }
+    case Build.steel: // 엇갈린 철골과 볼트
+      line
+        ..color = const Color(0x4D1B2730)
+        ..strokeWidth = 4;
+      for (var y = y0; y < ground; y += floorH * cell) {
+        for (var x = x0; x < x1; x += 72) {
+          c.drawLine(Offset(x, y), Offset(x + 72, y + 72), line);
+          c.drawLine(Offset(x + 72, y), Offset(x, y + 72), line);
+          c.drawCircle(Offset(x, y), 5, _fill(const Color(0x801B2730)));
+        }
+      }
+    case Build.alloy: // 빛나는 육각 판
+      line.color = const Color(0x5980F0FF);
+      for (var r = 0; y0 + r * 21 < ground + 24; r++) {
+        for (var x = x0 + (r.isOdd ? 12.0 : 0); x < x1 + 24; x += 24) {
+          final o = Offset(x, y0 + r * 21);
+          c.drawPath(
+            Path()..addPolygon([
+              for (var k = 0; k < 6; k++)
+                o + Offset.fromDirection(pi / 6 + k * pi / 3, 13.5),
+            ], true),
+            line..style = PaintingStyle.stroke,
+          );
+        }
+      }
+  }
+  c.restore();
+}
+
 void _paintSchool(Canvas c, School s) {
   final st = s.stage, night = st.theme == SkyTheme.night;
   final rng = Random(9);
@@ -82,18 +153,7 @@ void _paintSchool(Canvas c, School s) {
     final top = rows - b.floors * floorH;
     final wall = Color(b.wall), trim = Color(b.trim);
     _rect(c, b.x, top, b.w, b.floors * floorH, wall);
-    final brick = _fill(const Color(0x0E000000));
-    for (var y = top * cell; y < ground; y += 6) {
-      for (
-        var x = b.x * cell + (y ~/ 6).isOddOffset;
-        x < (b.x + b.w) * cell - 5;
-        x += 12
-      ) {
-        if (rng.nextDouble() < .55) {
-          c.drawRect(Rect.fromLTWH(x, y, 11, 5), brick);
-        }
-      }
-    }
+    _texture(c, st.build, b, top, rng);
     _rect(c, b.x, top - 1, b.w, 1, trim);
     c.drawRect(
       Rect.fromLTWH(b.x * cell, (top - 1) * cell, b.w * cell, 3),

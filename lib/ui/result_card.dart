@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../game/config.dart';
 import '../game/engine.dart';
+import '../game/level.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -10,6 +11,7 @@ class ResultCard extends StatelessWidget {
   const ResultCard({
     super.key,
     required this.engine,
+    required this.level,
     required this.newRecord,
     required this.coins,
     required this.onShop,
@@ -18,6 +20,7 @@ class ResultCard extends StatelessWidget {
     this.onNext,
   });
   final Engine engine;
+  final Level level;
   final bool newRecord;
   final int coins; // 이번 판에서 받은 코인
   final VoidCallback onHome, onRetry, onShop;
@@ -25,7 +28,15 @@ class ResultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final g = engine, result = gradeFor(g.percent);
+    final g = engine, chapter = level.chapter;
+    final result = chapter == null
+        ? gradeFor(g.percent)
+        : g.passed
+        ? (grade: '합', note: chapter.ending)
+        : (
+            grade: '재',
+            note: '목표까지 ${chapter.goal - g.percent}% 남았어요. 도구를 강화하고 다시 도전해보세요.',
+          );
     TableRow row(String k, String v, [TextStyle? style]) => TableRow(
       children: [
         Container(
@@ -63,9 +74,21 @@ class ResultCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('철거 성적표', style: display(32, Palette.ink)),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            chapter == null
+                                ? '철거 성적표'
+                                : '챕터 ${chapter.number} ${g.passed ? '통과' : '실패'}',
+                            style: display(32, Palette.ink),
+                          ),
+                        ),
                         const SizedBox(height: 4),
                         Text('${g.stage.name}${g.free ? ' (자유 모드)' : ''}'),
+                        if (chapter != null) ...[
+                          const SizedBox(height: 6),
+                          StarRow(g.stars, size: 28),
+                        ],
                       ],
                     ),
                   ),
@@ -82,7 +105,12 @@ class ResultCard extends StatelessWidget {
                 defaultVerticalAlignment:
                     TableCellVerticalAlignment.intrinsicHeight,
                 children: [
-                  row('파괴율', '${g.percent}%'),
+                  row(
+                    '파괴율',
+                    chapter == null
+                        ? '${g.percent}%'
+                        : '${g.percent}% (목표 ${chapter.goal}%)',
+                  ),
                   row('최대 연쇄', '${comma(g.bestStreak)}칸'),
                   row('시간 보너스', '+${comma(g.bonus)}'),
                   row(
@@ -100,7 +128,11 @@ class ResultCard extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               if (onNext != null) ...[
-                BoardButton('다음 학교', primary: true, onPressed: onNext!),
+                BoardButton(
+                  chapter == null ? '다음 학교' : '다음 챕터',
+                  primary: true,
+                  onPressed: onNext!,
+                ),
                 const SizedBox(height: 8),
               ],
               BoardButton('도구 창고', color: Palette.ink, onPressed: onShop),
@@ -110,7 +142,7 @@ class ResultCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: BoardButton(
-                      '학교 고르기',
+                      chapter == null ? '학교 고르기' : '챕터 고르기',
                       color: Palette.ink,
                       onPressed: onHome,
                     ),

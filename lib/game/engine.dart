@@ -73,6 +73,7 @@ class Engine {
     this.stage, {
     this.free = false,
     this.levels = const {},
+    this.goal,
     this.onSound,
     int? seed,
   }) : school = School.build(stage),
@@ -85,6 +86,7 @@ class Engine {
 
   final Stage stage;
   final bool free;
+  final int? goal; // 스토리의 목표 파괴율(%). 넘기면 바로 통과
   final Map<Tool, int> levels; // 없는 도구는 1레벨, 0이면 잠김
   final void Function(Sfx sound, double volume)? onSound;
   final School school;
@@ -106,11 +108,21 @@ class Engine {
   double time, clock = 0;
   double shake = 0, slow = 0, flash = 0;
   double _streakT = 0, _endT = 0;
+  int _shardBudget = 0;
+
+  /// 파편과 먼지의 양(0.25~1). 기기가 버거워하면 화면이 낮춘다. 점수와는 상관없다.
+  double detail = 1;
+  int get _maxParts => (480 * detail).round();
+  int get _maxDust => (60 * detail).round();
+  int get _shardsPerStep => (80 * detail).round();
+
+  /// 학교 꼭대기의 높이. 하늘에서 오는 것들의 기준이 된다.
+  double get sky => stage.top * cell;
   bool _dirty = false;
 
   Tool tool = Tool.hammer;
   final List<double> cooldowns = List.filled(Tool.values.length, 0);
-  double px = worldW / 2, py = 200; // 손가락 위치
+  double px = worldW / 2, py = ground - 200; // 손가락 위치
   bool down = false;
   double _hold = 0;
   double? hammerT;
@@ -155,7 +167,7 @@ class Engine {
 
   // ───────── 효과 ─────────
   void addDust(double x, double y, double r) {
-    if (dusts.length < 110) {
+    if (dusts.length < _maxDust) {
       dusts.add(Dust(x, y, r, rnd(-26, 26), rnd(-34, -4), rnd(.3, .6)));
     }
   }
@@ -197,7 +209,13 @@ class Engine {
     final gx = (wx / cell).floor().clamp(0, cols - 1);
     heap[gx] = min(34, heap[gx] + .95);
     final cx = wx + cell / 2, cy = wy + cell / 2;
-    final n = parts.length < 350 ? 2 : (parts.length < 750 ? 1 : 0);
+    // 한꺼번에 많이 부서져도 조각이 한 프레임에 몰리지 않게 한다
+    final n = _shardBudget <= 0
+        ? 0
+        : (parts.length < _maxParts ~/ 2
+              ? 2
+              : (parts.length < _maxParts ? 1 : 0));
+    _shardBudget -= n;
     for (var i = 0; i < n; i++) {
       parts.add(
         Particle(
@@ -215,8 +233,8 @@ class Engine {
         ),
       );
     }
-    if (chance(.045)) addPaper(cx, cy, 1);
-    if (chance(.014)) {
+    if (chance(.045 * detail)) addPaper(cx, cy, 1);
+    if (chance(.014 * detail)) {
       parts.add(
         Particle(
           Bit.desk,
@@ -263,7 +281,7 @@ class Engine {
       case RoomKind.staff:
         if (_scoring) score += 2000;
         addText('시험지 대방출! +2000', x, y - 40, 34, 0xFFFFD84D);
-        addPaper(x, y, 70);
+        addPaper(x, y, (45 * detail).round());
         sound(Sfx.whoosh);
     }
   }
@@ -337,12 +355,19 @@ class Engine {
           y - r > (ch.y1 + 1) * cell + ch.off) {
         continue;
       }
-      for (final MapEntry(key: k, value: c) in ch.cells.entries.toList()) {
-        hit(
-          (c.x + .5) * cell - x,
-          (c.y + .5) * cell + ch.off - y,
-          (d, ix, iy) => _hurtChunk(ch, k, d, ix, iy),
-        );
+      // 덩어리 전체가 아니라 원에 걸치는 칸만 찾아본다
+      final top = max(ch.y0, ((y - r - ch.off) / cell).floor());
+      final bottom = min(ch.y1, ((y + r - ch.off) / cell).floor());
+      for (var gy = top; gy <= bottom; gy++) {
+        for (var gx = max(x0, ch.x0); gx <= min(x1, ch.x1); gx++) {
+          final k = gy * cols + gx;
+          if (!ch.cells.containsKey(k)) continue;
+          hit(
+            (gx + .5) * cell - x,
+            (gy + .5) * cell + ch.off - y,
+            (d, ix, iy) => _hurtChunk(ch, k, d, ix, iy),
+          );
+        }
       }
     }
     return n;
@@ -357,11 +382,11 @@ class Engine {
   ]) {
     blast(x, y, r, dmg, push: 420);
     entities.add(Boom(x, y, r, color));
-    for (var i = 0; i < r / 7; i++) {
+    for (var i = 0; i < r / 7 * detail; i++) {
       final a = rnd(0, 2 * pi), v = rnd(120, r * 5);
       addSpark(x, y, cos(a) * v, sin(a) * v - 80, color, rnd(.3, .8));
     }
-    for (var i = 0; i < r / 12; i++) {
+    for (var i = 0; i < r / 12 * detail; i++) {
       addDust(x + rnd(-r, r) * .6, y + rnd(-r, r) * .6, rnd(.25, .55) * r);
     }
     for (final p in parts) {
@@ -387,60 +412,69 @@ class Engine {
   // ───────── 무너짐 계산 ─────────
   final Int16List _dist = Int16List(cols * rows);
 
-  Iterable<int> _neighbors(int i) sync* {
-    final x = i % cols;
-    if (x > 0) yield i - 1;
-    if (x < cols - 1) yield i + 1;
-    if (i >= cols) yield i - cols;
-    if (i + cols < grid.length) yield i + cols;
-  }
+  final Int32List _queue = Int32List(cols * rows);
 
   /// 땅에서부터 받침을 따라간다. 위로는 공짜, 옆이나 아래로 매달리면 1씩 부담이
   /// 늘고, [overhang]을 넘거나 땅과 끊긴 칸은 덩어리로 떨어져 나간다.
+  /// 자주 불리므로 이웃 칸을 직접 펼쳐 쓰고 버퍼를 재사용한다.
   void _checkSupport() {
     _dirty = false;
-    const none = 999;
-    _dist.fillRange(0, _dist.length, none);
+    const none = 999, last = (rows - 1) * cols;
+    final dist = _dist, g = grid;
+    dist.fillRange(0, dist.length, none);
     var cur = <int>[];
-    for (var i = (rows - 1) * cols; i < rows * cols; i++) {
-      if (grid[i] != null) {
-        _dist[i] = 0;
+    for (var i = last; i < rows * cols; i++) {
+      if (g[i] != null) {
+        dist[i] = 0;
         cur.add(i);
       }
     }
     for (var d = 0; d <= overhang && cur.isNotEmpty; d++) {
       final next = <int>[];
+      final spread = d < overhang;
+      void visit(int j) {
+        if (g[j] != null && dist[j] > d + 1) {
+          dist[j] = d + 1;
+          next.add(j);
+        }
+      }
+
       for (var q = 0; q < cur.length; q++) {
         final i = cur[q];
-        if (_dist[i] != d) continue;
-        for (final j in _neighbors(i)) {
-          if (grid[j] == null) continue;
-          if (j == i - cols) {
-            if (_dist[j] > d) {
-              _dist[j] = d;
-              cur.add(j);
-            }
-          } else if (d < overhang && _dist[j] > d + 1) {
-            _dist[j] = d + 1;
-            next.add(j);
-          }
+        if (dist[i] != d) continue;
+        final up = i - cols;
+        if (up >= 0 && g[up] != null && dist[up] > d) {
+          dist[up] = d;
+          cur.add(up);
         }
+        if (!spread) continue;
+        final x = i % cols;
+        if (x > 0) visit(i - 1);
+        if (x < cols - 1) visit(i + 1);
+        if (i < last) visit(i + cols);
       }
       cur = next;
     }
-    for (var s = 0; s < grid.length; s++) {
-      if (grid[s] == null || _dist[s] != none) continue;
-      final list = [s];
-      _dist[s] = -1;
-      for (var q = 0; q < list.length; q++) {
-        for (final j in _neighbors(list[q])) {
-          if (grid[j] != null && _dist[j] == none) {
-            _dist[j] = -1;
-            list.add(j);
-          }
+    final queue = _queue;
+    for (var s = 0; s < g.length; s++) {
+      if (g[s] == null || dist[s] != none) continue;
+      var n = 0;
+      void visit(int j) {
+        if (g[j] != null && dist[j] == none) {
+          dist[j] = -1;
+          queue[n++] = j;
         }
       }
-      _detach(list);
+
+      visit(s);
+      for (var q = 0; q < n; q++) {
+        final i = queue[q], x = i % cols;
+        if (x > 0) visit(i - 1);
+        if (x < cols - 1) visit(i + 1);
+        if (i >= cols) visit(i - cols);
+        if (i < last) visit(i + cols);
+      }
+      _detach(queue.sublist(0, n));
     }
   }
 
@@ -570,7 +604,7 @@ class Engine {
               g.entities.add(
                 Chalk(
                   left ? -60 : worldW + 60,
-                  g.rnd(60, 380),
+                  g.sky + g.rnd(40, 360),
                   left ? 260 : -260,
                   -g.rnd(260, 460),
                   x + g.rnd(-58, 58),
@@ -583,14 +617,14 @@ class Engine {
           );
         }
       case Tool.paw:
-        entities.add(Paw(x, max(y, 60)));
+        entities.add(Paw(x, max(y, sky + 40), sky - 330));
         sound(Sfx.meow);
       case Tool.tornado:
         entities.add(Tornado(x, x < worldW / 2 ? 1 : -1));
         sound(Sfx.whoosh);
       case Tool.quake:
         entities.add(Quake());
-        addText('흔들흔들!', worldW / 2, 90, 48, 0xFFFFD84D);
+        addText('흔들흔들!', worldW / 2, sky + 90, 48, 0xFFFFD84D);
       case Tool.meteor:
         entities.add(Meteor(x + 620, y - 860, x, y));
         sound(Sfx.whoosh);
@@ -624,7 +658,7 @@ class Engine {
 
   double get ufoX =>
       (worldW / 2 + (px - worldW / 2) * .45).clamp(80, worldW - 80);
-  double get ufoY => -46 + sin(clock * 3) * 5;
+  double get ufoY => sky - 30 + sin(clock * 3) * 5;
 
   void _stepLaser(double dt) {
     if (!laserOn) {
@@ -723,19 +757,35 @@ class Engine {
   }
 
   // ───────── 한 단계 진행 ─────────
+  bool passed = false; // 목표를 넘겼거나 다 부쉈다
+
+  /// 남은 시간으로 매기는 별점(0~3).
+  int get stars => !passed
+      ? 0
+      : time >= stage.time * .35
+      ? 3
+      : time >= stage.time * .15
+      ? 2
+      : 1;
+
   void finish({bool cleared = false}) {
     if (phase != Phase.play) return;
+    passed = cleared;
     phase = Phase.ending;
     down = laserOn = false;
     ball = null;
     _endT = 2.1;
     if (cleared && !free) bonus = max(0, time).ceil() * 300;
     sound(Sfx.bell);
-    addText(cleared ? '완전 철거!' : '수업 끝!', worldW / 2, 190, 84, 0xFFFFD84D);
+    final word = !cleared
+        ? (goal == null ? '수업 끝!' : '시간 끝!')
+        : (percent >= 100 ? '완전 철거!' : '목표 달성!');
+    addText(word, worldW / 2, sky + 170, 84, 0xFFFFD84D);
   }
 
   void step(double dt) {
     clock += dt;
+    _shardBudget = _shardsPerStep;
     switch (phase) {
       case Phase.play:
         for (var i = 0; i < cooldowns.length; i++) {
@@ -750,7 +800,7 @@ class Engine {
           time -= dt;
           if (time > 0 && time < 5 && time.ceil() != before) sound(Sfx.click);
         }
-        final cleared = dead >= total * clearRatio;
+        final cleared = percent >= (goal ?? 100);
         if (cleared || (!free && time <= 0)) finish(cleared: cleared);
       case Phase.ending:
         _endT -= dt;

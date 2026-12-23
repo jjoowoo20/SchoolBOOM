@@ -121,3 +121,28 @@ String comma(int n) => n.toString().replaceAllMapped(
   RegExp(r'(\d)(?=(\d{3})+$)'),
   (m) => '${m[1]},',
 );
+
+/// 별 세 개 중 받은 만큼 노랗게.
+class StarRow extends StatelessWidget {
+  const StarRow(this.stars, {super.key, this.size = 20});
+  final int stars;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '별 $stars개',
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < 3; i++)
+          Icon(
+            Icons.star_rounded,
+            size: size,
+            color: i < stars
+                ? const Color(0xFFF2B01E)
+                : const Color(0xFF8A8F86).withValues(alpha: .45),
+          ),
+      ],
+    ),
+  );
+}

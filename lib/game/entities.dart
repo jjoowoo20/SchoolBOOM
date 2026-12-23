@@ -63,7 +63,7 @@ class Chalk extends Entity {
     vy += (dy / d * v - vy) * k;
     x += vx * dt;
     y += vy * dt;
-    if (g.chance(.5) && g.dusts.length < 110) {
+    if (g.chance(.5) && g.dusts.length < g._maxDust) {
       g.dusts.add(Dust(x, y, 7, 0, 0, .7, .45));
     }
     if (d >= 20 && t <= 3) return true;
@@ -73,9 +73,9 @@ class Chalk extends Entity {
 }
 
 class Paw extends Entity {
-  Paw(this.x, this.ty);
-  final double x, ty;
-  double y = -260, t = 0;
+  Paw(this.x, this.ty, this.from) : y = from;
+  final double x, ty, from;
+  double y, t = 0;
   bool landed = false;
 
   @override
@@ -99,7 +99,7 @@ class Paw extends Entity {
     } else if (t > .28) {
       y -= 900 * dt;
     }
-    return y > -420;
+    return y > from - 160;
   }
 }
 
@@ -119,12 +119,14 @@ class Tornado extends Entity {
     while (_tick > .05) {
       _tick -= .05;
       for (var i = 0; i < 2; i++) {
-        final h = g.rnd(0, 1), y = ground - h * ground;
+        final h = g.rnd(0, 1), y = ground - h * (ground - g.sky);
         g.blast(
           xAt(y) + g.rnd(-1, 1) * (16 + h * 62),
           y,
           18 * g.reach(Tool.tornado),
-          2.1 * g.stage.tough * g.power(Tool.tornado), // 튼튼한 학교에서도 제 몫을 하게
+          2.1 *
+              min(4, g.stage.tough) *
+              g.power(Tool.tornado), // 튼튼한 학교에서도 제 몫을 하게
           push: 60,
           bx: g.rnd(-260, 260),
           by: -260,
@@ -166,7 +168,7 @@ class Quake extends Entity {
           (i % cols + .5) * cell,
           (i ~/ cols + .5) * cell,
           32 * g.reach(Tool.quake),
-          2.2 * g.stage.tough * g.power(Tool.quake),
+          2.2 * min(4, g.stage.tough) * g.power(Tool.quake),
           push: 90,
         );
       }

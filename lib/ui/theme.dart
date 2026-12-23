@@ -15,7 +15,9 @@ abstract final class Palette {
 
 /// 제목·점수·간판에 쓰는 굵은 글꼴. 못 받아오면 기본 글꼴의 굵은 글씨로 보인다.
 TextStyle display(double size, [Color color = Palette.chalk]) =>
-    GoogleFonts.blackHanSans(fontSize: size, color: color, height: 1.1);
+    _display.copyWith(fontSize: size, color: color);
+
+final _display = GoogleFonts.blackHanSans(height: 1.1); // 매번 찾으면 느리다
 
 ThemeData appTheme() => ThemeData(
   colorScheme: ColorScheme.fromSeed(

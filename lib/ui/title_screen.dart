@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../game/config.dart';
+import '../game/custom_school.dart';
+import '../game/level.dart';
 import '../game/school_art.dart';
+import '../game/story.dart';
 import '../main.dart';
+import 'builder_screen.dart';
 import 'game_screen.dart';
 import 'shop_screen.dart';
+import 'story_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -19,14 +24,34 @@ class TitleScreen extends StatefulWidget {
 class _TitleScreenState extends State<TitleScreen> {
   bool _free = false;
 
-  Future<void> _start(int stage) async {
+  bool _loading = false;
+
+  Future<void> _start(Level level) async {
+    if (_loading) return;
+    _loading = true;
+    final art = await SchoolArt.paint(level.stage);
+    _loading = false;
+    if (!mounted) return art.dispose();
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            GameScreen(assets: widget.assets, stage: stage, free: _free),
+        builder: (_) => GameScreen(
+          assets: widget.assets,
+          art: art,
+          level: level,
+          free: _free,
+        ),
       ),
     );
     if (mounted) setState(() {}); // 최고 점수와 코인 갱신
+  }
+
+  Future<void> _openBuilder([CustomSchool? school]) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BuilderScreen(assets: widget.assets, school: school),
+      ),
+    );
+    if (mounted) setState(() {});
   }
 
   Future<void> _openShop() async {
@@ -36,6 +61,41 @@ class _TitleScreenState extends State<TitleScreen> {
       ),
     );
     if (mounted) setState(() {});
+  }
+
+  Future<void> _openStory() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StoryScreen(assets: widget.assets),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  Widget _storyButton() {
+    final records = widget.assets.records;
+    final done = chapters.where((c) => records.chapterStars(c.number) > 0);
+    return FilledButton(
+      key: const ValueKey('story'),
+      onPressed: _openStory,
+      style: FilledButton.styleFrom(
+        backgroundColor: Palette.yellow,
+        foregroundColor: Palette.ink,
+        minimumSize: const Size(double.infinity, 76),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('스토리 모드', style: display(28, Palette.ink)),
+          const SizedBox(height: 3),
+          Text(
+            '${done.length} / ${chapters.length} 챕터 통과',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _wallet() {
@@ -87,7 +147,12 @@ class _TitleScreenState extends State<TitleScreen> {
                         style: TextStyle(color: Palette.chalk, fontSize: 16),
                       ),
                       const SizedBox(height: 20),
+                      _storyButton(),
+                      const SizedBox(height: 20),
+                      Text('자유롭게 부수기', style: display(24)),
+                      const SizedBox(height: 10),
                       _stageList(wide),
+                      _customList(wide),
                       const SizedBox(height: 16),
                       _wallet(),
                       const SizedBox(height: 6),
@@ -104,25 +169,70 @@ class _TitleScreenState extends State<TitleScreen> {
   );
 
   Widget _stageList(bool wide) {
-    final cards = [
-      for (final (i, art) in widget.assets.arts.indexed)
+    final records = widget.assets.records;
+    return _grid(wide, [
+      for (final (i, art) in widget.assets.thumbs.indexed)
         _StageCard(
           art: art,
-          best: widget.assets.records.best(i),
+          best: records.best('$i'),
           vertical: wide,
-          onTap: () => _start(i),
+          onTap: () => _start(Level.basic(i)),
         ),
-    ];
-    if (wide) {
-      return IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 12,
-          children: [for (final c in cards) Expanded(child: c)],
-        ),
-      );
-    }
-    return Column(spacing: 10, children: cards);
+    ]);
+  }
+
+  Widget _customList(bool wide) {
+    final records = widget.assets.records, customs = records.customs;
+    final full = customs.length >= CustomSchool.maxSaved;
+    return Column(
+      children: [
+        if (customs.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          Text('나만의 학교', style: display(24)),
+          const SizedBox(height: 10),
+          _grid(wide, [
+            for (final c in customs)
+              _StageCard(
+                art: widget.assets.customThumbs[c.id]!,
+                best: records.best('c${c.id}'),
+                vertical: wide,
+                onTap: () => _start(Level.custom(c)),
+                onEdit: () => _openBuilder(c),
+              ),
+          ]),
+        ],
+        const SizedBox(height: 12),
+        if (full)
+          const Text(
+            '학교는 ${CustomSchool.maxSaved}개까지 만들 수 있어요',
+            style: TextStyle(color: Palette.chalk),
+          )
+        else
+          BoardButton('나만의 학교 만들기', onPressed: _openBuilder),
+      ],
+    );
+  }
+
+  Widget _grid(bool wide, List<Widget> cards) {
+    if (!wide) return Column(spacing: 10, children: cards);
+    return Column(
+      spacing: 12,
+      children: [
+        for (var i = 0; i < cards.length; i += 3)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                for (var k = i; k < i + 3; k++)
+                  Expanded(
+                    child: k < cards.length ? cards[k] : const SizedBox(),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 
   Widget _freeToggle() => Material(
@@ -153,11 +263,13 @@ class _StageCard extends StatelessWidget {
     required this.best,
     required this.vertical,
     required this.onTap,
+    this.onEdit,
   });
   final SchoolArt art;
   final int best;
   final bool vertical;
   final VoidCallback onTap;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -182,8 +294,8 @@ class _StageCard extends StatelessWidget {
         ),
       ],
     );
-    final picture = CustomPaint(painter: _ThumbPainter(art));
-    return Material(
+    final picture = SchoolPicture(art);
+    final card = Material(
       color: Palette.boardDark,
       shape: RoundedRectangleBorder(
         side: BorderSide(
@@ -214,12 +326,39 @@ class _StageCard extends StatelessWidget {
                     SizedBox(width: 108, height: 72, child: picture),
                     const SizedBox(width: 14),
                     Expanded(child: info),
+                    if (onEdit != null) const SizedBox(width: 36),
                   ],
                 ),
         ),
       ),
     );
+    if (onEdit == null) return card;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        card,
+        Positioned(
+          top: 2,
+          right: 2,
+          child: IconButton(
+            onPressed: onEdit,
+            tooltip: '${st.name} 고치기',
+            icon: const Icon(Icons.edit_rounded, color: Palette.yellow),
+          ),
+        ),
+      ],
+    );
   }
+}
+
+/// 학교의 작은 그림. 주어진 자리에 맞춰 바닥에 붙여 그린다.
+class SchoolPicture extends StatelessWidget {
+  const SchoolPicture(this.art, {super.key});
+  final SchoolArt art;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.infinite, painter: _ThumbPainter(art));
 }
 
 class _ThumbPainter extends CustomPainter {
@@ -229,11 +368,12 @@ class _ThumbPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final st = art.stage;
+    final px = art.image.width / cols; // 그림에서 한 칸의 크기
     final src = Rect.fromLTRB(
-      st.left * tile,
-      st.top * tile,
-      st.right * tile,
-      rows * tile,
+      st.left * px,
+      st.top * px,
+      st.right * px,
+      rows * px,
     );
     final fit = applyBoxFit(BoxFit.contain, src.size, size).destination;
     canvas.drawImageRect(

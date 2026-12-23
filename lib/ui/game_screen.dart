@@ -8,7 +8,9 @@ import 'package:flutter/services.dart';
 
 import '../game/config.dart';
 import '../game/engine.dart';
+import '../game/level.dart';
 import '../game/renderer.dart';
+import '../game/school_art.dart';
 import '../main.dart';
 import 'result_card.dart';
 import 'shop_screen.dart';
@@ -24,11 +26,13 @@ class GameScreen extends StatefulWidget {
   const GameScreen({
     super.key,
     required this.assets,
-    required this.stage,
+    required this.art,
+    required this.level,
     this.free = false,
   });
   final GameAssets assets;
-  final int stage;
+  final SchoolArt art; // 이 화면이 닫을 때 정리한다
+  final Level level;
   final bool free;
 
   @override
@@ -39,11 +43,17 @@ class _GameScreenState extends State<GameScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   static const _dt = 1 / 60;
 
-  late int _stage = widget.stage;
+  late SchoolArt _art = widget.art;
+  late Level _level = widget.level;
+  bool _loading = false;
+  double _detail = 1;
   late Engine _g;
   late WorldRenderer _renderer;
   late final Ticker _ticker;
-  final _frame = _Frame();
+  final _frame = _Frame(), _shelf = _Frame();
+  final _hud = ValueNotifier((0, 0, 0, 0));
+  int _ticks = 0;
+  double _shelfState = 0;
   Viewport? _view;
   Duration _last = Duration.zero;
   double _acc = 0;
@@ -59,7 +69,7 @@ class _GameScreenState extends State<GameScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _renderer = WorldRenderer(widget.assets.arts[_stage]);
+    _renderer = WorldRenderer(_art);
     _newEngine();
     _ticker = createTicker(_onTick)..start();
   }
@@ -76,7 +86,10 @@ class _GameScreenState extends State<GameScreen>
     _tipTimer?.cancel();
     _ticker.dispose();
     _frame.dispose();
+    _shelf.dispose();
+    _hud.dispose();
     _renderer.dispose();
+    _art.dispose();
     super.dispose();
   }
 
@@ -87,11 +100,13 @@ class _GameScreenState extends State<GameScreen>
 
   void _newEngine() {
     _g = Engine(
-      stages[_stage],
+      _art.stage,
       free: widget.free,
+      goal: _level.chapter?.goal,
       levels: widget.assets.records.levels,
       onSound: widget.assets.sound.play,
     );
+    _g.detail = _detail;
     _g.sound(Sfx.bell);
     _acc = 0;
     _pointer = null;
@@ -99,19 +114,35 @@ class _GameScreenState extends State<GameScreen>
     _showTip();
   }
 
-  void _restart([int? stage]) => setState(() {
-    if (stage != null && stage != _stage) {
-      _stage = stage;
-      _renderer.dispose();
-      _renderer = WorldRenderer(widget.assets.arts[stage])..calm = _calm;
+  void _restart() => setState(_newEngine);
+
+  Future<void> _nextStage() async {
+    if (_loading) return;
+    _loading = true;
+    final next = _level.next!, art = await SchoolArt.paint(next.stage);
+    _loading = false;
+    if (!mounted) return art.dispose();
+    final oldArt = _art, oldRenderer = _renderer;
+    setState(() {
+      _level = next;
+      _art = art;
+      _renderer = WorldRenderer(art)..calm = _calm;
       _view = null;
-    }
-    _newEngine();
-  });
+      _newEngine();
+    });
+    // 지금 화면에 쓰이고 있을 수 있어 새 화면이 나온 뒤에 치운다
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      oldRenderer.dispose();
+      oldArt.dispose();
+    });
+  }
 
   void _onTick(Duration now) {
-    final real = min(.05, (now - _last).inMicroseconds / 1e6);
+    final gap = (now - _last).inMicroseconds / 1e6;
+    // 느린 기기에서는 밀린 계산을 몰아서 하지 않고 게임을 살짝 늦춘다
+    final real = min(.034, gap);
     _last = now;
+    _tuneDetail(gap);
     if (!_paused) {
       final g = _g;
       g.slow = max(0, g.slow - real);
@@ -127,13 +158,53 @@ class _GameScreenState extends State<GameScreen>
           _showResult = true;
           _newRecord =
               !widget.free &&
-              widget.assets.records.submit(_stage, g.finalScore);
-          _coins = widget.free ? 0 : coinsFor(g.finalScore);
+              widget.assets.records.submit(_level.recordId, g.finalScore);
+          _coins = widget.free
+              ? 0
+              : coinsFor(g.finalScore, reduced: _level.custom);
+          final chapter = _level.chapter;
+          if (chapter != null && g.passed) {
+            _coins += widget.assets.records.clearChapter(
+              chapter.number,
+              g.stars,
+            );
+          }
           widget.assets.records.addCoins(_coins);
         });
       }
     }
     _frame.tick();
+    // 점수판과 도구함은 초당 20번만 살펴보고, 바뀌었을 때만 다시 그린다
+    if (++_ticks % 3 != 0) return;
+    final g = _g;
+    _hud.value = (g.score, g.streak, g.time.ceil(), g.percent);
+    var state = 0.0;
+    for (final t in Tool.values) {
+      state = state * 1.7 + g.cooldownRatio(t);
+    }
+    if (state != _shelfState) {
+      _shelfState = state;
+      _shelf.tick();
+    }
+  }
+
+  double _average = 1 / 60;
+  int _sinceTune = 0;
+
+  /// 최근 프레임이 계속 느리면 파편과 먼지를 줄이고, 여유가 생기면 되돌린다.
+  void _tuneDetail(double gap) {
+    if (gap > .25 || _paused) return; // 다른 화면에 다녀온 경우
+    _average += (gap - _average) * .06;
+    if (++_sinceTune < 40) return;
+    if (_average > .021 && _detail > .25) {
+      _detail = max(.25, _detail * .6);
+    } else if (_average < .0175 && _detail < 1 && _sinceTune > 600) {
+      _detail = min(1, _detail * 1.3);
+    } else {
+      return;
+    }
+    _sinceTune = 0;
+    _g.detail = _detail;
   }
 
   void _pause() {
@@ -244,11 +315,13 @@ class _GameScreenState extends State<GameScreen>
             Column(
               children: [
                 Expanded(child: _world()),
-                ToolShelf(
-                  engine: _g,
-                  frame: _frame,
-                  selected: _g.tool,
-                  onSelect: _select,
+                RepaintBoundary(
+                  child: ToolShelf(
+                    engine: _g,
+                    frame: _shelf,
+                    selected: _g.tool,
+                    onSelect: _select,
+                  ),
                 ),
               ],
             ),
@@ -262,8 +335,11 @@ class _GameScreenState extends State<GameScreen>
                   onShop: _openShop,
                   onHome: _home,
                   onRetry: _restart,
-                  onNext: _stage + 1 < stages.length
-                      ? () => _restart(_stage + 1)
+                  level: _level,
+                  onNext:
+                      _level.next != null &&
+                          (_level.chapter == null || _g.passed)
+                      ? _nextStage
                       : null,
                 ),
               ),
@@ -277,7 +353,7 @@ class _GameScreenState extends State<GameScreen>
     builder: (context, box) {
       final media = MediaQuery.of(context);
       if (_view?.size != box.biggest) {
-        _view = Viewport(box.biggest, stages[_stage], media.padding.top);
+        _view = Viewport(box.biggest, _art.stage, media.padding.top);
       }
       return Stack(
         fit: StackFit.expand,
@@ -291,6 +367,7 @@ class _GameScreenState extends State<GameScreen>
             onPointerCancel: _onUp,
             child: RepaintBoundary(
               child: CustomPaint(
+                willChange: true,
                 painter: _WorldPainter(
                   _g,
                   _renderer,
@@ -305,12 +382,14 @@ class _GameScreenState extends State<GameScreen>
             bottom: false,
             child: Align(
               alignment: Alignment.topCenter,
-              child: _Hud(
-                engine: _g,
-                frame: _frame,
-                muted: widget.assets.sound.muted,
-                onMute: _toggleMute,
-                onPause: _pause,
+              child: RepaintBoundary(
+                child: _Hud(
+                  engine: _g,
+                  frame: _hud,
+                  muted: widget.assets.sound.muted,
+                  onMute: _toggleMute,
+                  onPause: _pause,
+                ),
               ),
             ),
           ),
@@ -471,11 +550,18 @@ class _Hud extends StatelessWidget {
                       const SizedBox(height: 4),
                       CustomPaint(
                         size: const Size(double.infinity, 13),
-                        painter: _BarPainter(g.percent / 100),
+                        painter: _BarPainter(
+                          g.percent / 100,
+                          g.goal == null
+                              ? const [.6, .8, .95]
+                              : [g.goal! / 100],
+                        ),
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        '파괴율 ${g.percent}%',
+                        g.goal == null
+                            ? '파괴율 ${g.percent}%'
+                            : '파괴율 ${g.percent}% / 목표 ${g.goal}%',
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 14,
@@ -516,10 +602,11 @@ class _Hud extends StatelessWidget {
       );
 }
 
-/// 파괴율 막대. 눈금은 미(60), 우(80), 수(95) 기준선.
+/// 파괴율 막대. 눈금은 성적 기준선(60, 80, 95)이나 스토리의 목표.
 class _BarPainter extends CustomPainter {
-  _BarPainter(this.value);
+  _BarPainter(this.value, this.marks);
   final double value;
+  final List<double> marks;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -534,7 +621,7 @@ class _BarPainter extends CustomPainter {
       Rect.fromLTWH(0, 0, size.width * value, size.height),
       Paint()..color = Palette.yellow,
     );
-    for (final m in const [.6, .8, .95]) {
+    for (final m in marks) {
       canvas.drawRect(
         Rect.fromLTWH(size.width * m, 0, 2, size.height),
         Paint()..color = const Color(0xBFFFFFFF),

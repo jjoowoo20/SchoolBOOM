@@ -82,11 +82,11 @@ class Viewport {
 /// 매 프레임 게임 상태를 그린다. 캐시한 이미지와 버퍼를 들고 있으므로 [dispose]가 필요하다.
 class WorldRenderer {
   WorldRenderer(this.art) {
-    _puff = _makePuff();
+    _sprites = _makeSprites();
   }
   final SchoolArt art;
   final _rng = Random();
-  late final ui.Image _puff;
+  late final ui.Image _sprites;
   ui.Image? _bg;
   Viewport? _bgFor;
   bool calm = false; // 움직임 줄이기
@@ -100,7 +100,7 @@ class WorldRenderer {
   final _labels = <FloatText, (TextPainter, TextPainter)>{};
 
   void dispose() {
-    _puff.dispose();
+    _sprites.dispose();
     _bg?.dispose();
     for (final (a, b) in _labels.values) {
       a.dispose();
@@ -108,9 +108,16 @@ class WorldRenderer {
     }
   }
 
-  static ui.Image _makePuff() {
-    final rec = ui.PictureRecorder();
-    Canvas(rec).drawCircle(
+  // 먼지, 시험지 두 종류, 책상을 한 장에 모아 한 번에 그린다
+  static const _puffAt = Rect.fromLTWH(0, 0, 64, 64);
+  static const _paperAt = Rect.fromLTWH(66, 0, 32, 40);
+  static const _zeroAt = Rect.fromLTWH(100, 0, 32, 40);
+  static const _deskAt = Rect.fromLTWH(134, 0, 60, 48);
+  static const _spriteScale = 2.0;
+
+  static ui.Image _makeSprites() {
+    final rec = ui.PictureRecorder(), c = Canvas(rec);
+    c.drawCircle(
       const Offset(32, 32),
       32,
       Paint()
@@ -121,9 +128,97 @@ class WorldRenderer {
           [.1, .6, 1],
         ),
     );
-    final pic = rec.endRecording(), img = pic.toImageSync(64, 64);
+    void at(Rect r, void Function() draw) {
+      c.save();
+      c.translate(r.center.dx, r.center.dy);
+      c.scale(_spriteScale);
+      draw();
+      c.restore();
+    }
+
+    final red = _s(0xFFE0402B, 1.6)..strokeCap = StrokeCap.butt;
+    for (final zero in [false, true]) {
+      at(zero ? _zeroAt : _paperAt, () {
+        c.drawRect(const Rect.fromLTWH(-7, -9, 14, 18), _f(0xFFFFFDF4));
+        final line = _f(0xFFB5B0A2);
+        c.drawRect(const Rect.fromLTWH(-5, -2, 10, 1.4), line);
+        c.drawRect(const Rect.fromLTWH(-5, 2, 10, 1.4), line);
+        c.drawRect(const Rect.fromLTWH(-5, 6, 7, 1.4), line);
+        if (zero) {
+          c.drawCircle(const Offset(3, -5), 2.6, red);
+        } else {
+          c.drawLine(const Offset(-1, -8), const Offset(5, -2), red);
+        }
+      });
+    }
+    at(_deskAt, () {
+      final steel = _s(0xFF5F6B75, 2.6)..strokeCap = StrokeCap.butt;
+      c.drawLine(const Offset(-11, -4), const Offset(-11, 11), steel);
+      c.drawLine(const Offset(11, -4), const Offset(11, 11), steel);
+      c.drawRect(const Rect.fromLTWH(-14, -9, 28, 5), _f(0xFFC8935A));
+    });
+    final pic = rec.endRecording(), img = pic.toImageSync(196, 64);
     pic.dispose();
     return img;
+  }
+
+  // 매 프레임 새로 만들지 않고 돌려 쓰는 버퍼. 모자라면 두 배로 늘린다.
+  var _qPos = Float32List(1024 * 12), _qCol = Int32List(1024 * 6);
+  var _sXf = Float32List(512 * 4), _sSrc = Float32List(512 * 4);
+  var _sCol = Int32List(512);
+  int _qn = 0, _sn = 0;
+
+  static int _alpha(int argb, double a) =>
+      (a * 255).round() << 24 | argb & 0xFFFFFF;
+
+  void _quad(Particle p, double w, double h, double alpha) {
+    if (_qn * 6 >= _qCol.length) {
+      _qPos = Float32List(_qPos.length * 2)..setAll(0, _qPos);
+      _qCol = Int32List(_qCol.length * 2)..setAll(0, _qCol);
+    }
+    final cs = cos(p.rot), sn = sin(p.rot);
+    final ax = w * cs, ay = w * sn, bx = -h * sn, by = h * cs;
+    final x0 = p.x - ax - bx, y0 = p.y - ay - by;
+    final x1 = p.x + ax - bx, y1 = p.y + ay - by;
+    final x2 = p.x + ax + bx, y2 = p.y + ay + by;
+    final x3 = p.x - ax + bx, y3 = p.y - ay + by;
+    final o = _qn * 12, v = _qPos;
+    v[o] = v[o + 6] = x0;
+    v[o + 1] = v[o + 7] = y0;
+    v[o + 2] = x1;
+    v[o + 3] = y1;
+    v[o + 4] = v[o + 8] = x2;
+    v[o + 5] = v[o + 9] = y2;
+    v[o + 10] = x3;
+    v[o + 11] = y3;
+    _qCol.fillRange(_qn * 6, _qn * 6 + 6, _alpha(p.color, alpha));
+    _qn++;
+  }
+
+  void _stamp(
+    Rect src,
+    double x,
+    double y,
+    double scale,
+    double rot,
+    double alpha,
+  ) {
+    if (_sn >= _sCol.length) {
+      _sXf = Float32List(_sXf.length * 2)..setAll(0, _sXf);
+      _sSrc = Float32List(_sSrc.length * 2)..setAll(0, _sSrc);
+      _sCol = Int32List(_sCol.length * 2)..setAll(0, _sCol);
+    }
+    final o = _sn * 4, cs = cos(rot) * scale, sn = sin(rot) * scale;
+    final hw = src.width / 2, hh = src.height / 2;
+    _sXf[o] = cs;
+    _sXf[o + 1] = sn;
+    _sXf[o + 2] = x - cs * hw + sn * hh;
+    _sXf[o + 3] = y - sn * hw - cs * hh;
+    _sSrc[o] = src.left;
+    _sSrc[o + 1] = src.top;
+    _sSrc[o + 2] = src.right;
+    _sSrc[o + 3] = src.bottom;
+    _sCol[_sn++] = _alpha(0xFFFFFF, alpha);
   }
 
   double _r(double a, double b) => a + _rng.nextDouble() * (b - a);
@@ -151,22 +246,11 @@ class WorldRenderer {
     _paintCells(c, g);
     for (final e in g.entities) {
       c.save();
-      _paintEntity(c, e);
+      _paintEntity(c, e, g.sky);
       c.restore();
     }
     _paintHeap(c, g);
     _paintParticles(c, g);
-    final dust = Paint()..filterQuality = FilterQuality.low;
-    const puffSrc = Rect.fromLTWH(0, 0, 64, 64);
-    for (final d in g.dusts) {
-      dust.color = Color.fromRGBO(0, 0, 0, d.alpha * min(1, d.life * 1.6));
-      c.drawImageRect(
-        _puff,
-        puffSrc,
-        Rect.fromCircle(center: Offset(d.x, d.y), radius: d.r),
-        dust,
-      );
-    }
     if (g.phase == Phase.play) _paintTool(c, g);
     _paintTexts(c, g, v);
     c.restore();
@@ -252,69 +336,57 @@ class WorldRenderer {
   }
 
   void _paintParticles(Canvas c, Engine g) {
-    final pos = <Offset>[], col = <Color>[];
-    void quad(Particle p, double w, double h, double alpha) {
-      final cs = cos(p.rot), sn = sin(p.rot);
-      Offset at(double x, double y) =>
-          Offset(p.x + x * cs - y * sn, p.y + x * sn + y * cs);
-      final a = at(-w, -h), b = at(w, -h), d = at(w, h), e = at(-w, h);
-      pos.addAll([a, b, d, a, d, e]);
-      final color = Color(p.color).withValues(alpha: alpha);
-      for (var i = 0; i < 6; i++) {
-        col.add(color);
-      }
-    }
-
+    _qn = _sn = 0;
     for (final p in g.parts) {
-      final alpha = min(1.0, p.life * 2.5);
-      if (p.kind == Bit.shard) quad(p, p.w / 2, p.h / 2, alpha);
-      if (p.kind == Bit.spark) {
-        final z = (3 + p.life * 7) / 2;
-        quad(p, z, z, alpha);
+      final a = min(1.0, p.life * 2.5);
+      switch (p.kind) {
+        case Bit.shard:
+          _quad(p, p.w / 2, p.h / 2, a);
+        case Bit.spark:
+          final z = (3 + p.life * 7) / 2;
+          _quad(p, z, z, a);
+        case Bit.paper:
+          _stamp(
+            p.zero ? _zeroAt : _paperAt,
+            p.x,
+            p.y,
+            1 / _spriteScale,
+            p.rot,
+            a,
+          );
+        case Bit.desk:
+          _stamp(_deskAt, p.x, p.y, 1 / _spriteScale, p.rot, a);
       }
     }
-    if (pos.isNotEmpty) {
-      final v = ui.Vertices(ui.VertexMode.triangles, pos, colors: col);
+    for (final d in g.dusts) {
+      _stamp(
+        _puffAt,
+        d.x,
+        d.y,
+        d.r / 32,
+        0,
+        d.alpha * (d.life * 1.6).clamp(0, 1),
+      );
+    }
+    if (_qn > 0) {
+      final v = ui.Vertices.raw(
+        ui.VertexMode.triangles,
+        Float32List.sublistView(_qPos, 0, _qn * 12),
+        colors: Int32List.sublistView(_qCol, 0, _qn * 6),
+      );
       c.drawVertices(v, BlendMode.dst, Paint());
       v.dispose();
     }
-
-    final sheet = Paint(), line = Paint();
-    final red = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6;
-    final steel = Paint()..strokeWidth = 2.6;
-    for (final p in g.parts) {
-      if (p.kind != Bit.paper && p.kind != Bit.desk) continue;
-      final a = min(1.0, p.life * 2.5);
-      c.save();
-      c.translate(p.x, p.y);
-      c.rotate(p.rot);
-      if (p.kind == Bit.paper) {
-        c.drawRect(
-          const Rect.fromLTWH(-7, -9, 14, 18),
-          sheet..color = Color.fromRGBO(255, 253, 244, a),
-        );
-        line.color = Color.fromRGBO(181, 176, 162, a);
-        c.drawRect(const Rect.fromLTWH(-5, -2, 10, 1.4), line);
-        c.drawRect(const Rect.fromLTWH(-5, 2, 10, 1.4), line);
-        c.drawRect(const Rect.fromLTWH(-5, 6, 7, 1.4), line);
-        red.color = Color.fromRGBO(224, 64, 43, a);
-        if (p.zero) {
-          c.drawCircle(const Offset(3, -5), 2.6, red);
-        } else {
-          c.drawLine(const Offset(-1, -8), const Offset(5, -2), red);
-        }
-      } else {
-        steel.color = Color.fromRGBO(95, 107, 117, a);
-        c.drawLine(const Offset(-11, -4), const Offset(-11, 11), steel);
-        c.drawLine(const Offset(11, -4), const Offset(11, 11), steel);
-        c.drawRect(
-          const Rect.fromLTWH(-14, -9, 28, 5),
-          sheet..color = Color.fromRGBO(200, 147, 90, a),
-        );
-      }
-      c.restore();
+    if (_sn > 0) {
+      c.drawRawAtlas(
+        _sprites,
+        Float32List.sublistView(_sXf, 0, _sn * 4),
+        Float32List.sublistView(_sSrc, 0, _sn * 4),
+        Int32List.sublistView(_sCol, 0, _sn),
+        BlendMode.modulate,
+        null,
+        Paint()..filterQuality = FilterQuality.low,
+      );
     }
   }
 
@@ -326,7 +398,7 @@ class WorldRenderer {
     ..strokeCap = StrokeCap.round
     ..strokeWidth = w;
 
-  void _paintEntity(Canvas c, Entity e) {
+  void _paintEntity(Canvas c, Entity e, double sky) {
     switch (e) {
       case Delayed() || Quake():
         break;
@@ -371,7 +443,9 @@ class WorldRenderer {
         _paintPaw(c, e);
       case Tornado():
         for (var i = 0; i < 26; i++) {
-          final h = i / 25, y = ground - h * (ground + 40), w = 14 + h * 100;
+          final h = i / 25,
+              y = ground - h * (ground - sky + 40),
+              w = 14 + h * 100;
           c.drawArc(
             Rect.fromCenter(
               center: Offset(e.xAt(y), y),
@@ -419,9 +493,9 @@ class WorldRenderer {
   void _paintPaw(Canvas c, Paw e) {
     c.translate(e.x, e.y);
     // 세로로 긴 화면에서도 팔이 끊겨 보이지 않을 만큼 길게
-    c.drawRect(const Rect.fromLTWH(-52, -3000, 104, 2970), _f(0xFFF2A14B));
+    c.drawRect(const Rect.fromLTWH(-52, -1800, 104, 1770), _f(0xFFF2A14B));
     final stripes = Path();
-    for (var i = 1; i < 36; i++) {
+    for (var i = 1; i < 20; i++) {
       final y = -i * 82.0;
       stripes
         ..addPolygon([
@@ -513,7 +587,7 @@ class WorldRenderer {
           _f(on ? 0xFFFFD84D : 0xFFE0402B),
         );
       }
-      final bar = Rect.fromLTWH(u.dx - 40, u.dy - 46, 80, 7);
+      final bar = Rect.fromLTWH(u.dx - 40, u.dy + 22, 80, 7);
       c.drawRect(bar, _f(0x80000000));
       c.drawRect(
         Rect.fromLTWH(bar.left, bar.top, 80 * max(0, g.laserEnergy), 7),

@@ -2,7 +2,7 @@
 library;
 
 const double cell = 12; // 한 칸의 크기(월드 px)
-const int cols = 100, rows = 46;
+const int cols = 100, rows = 68;
 const double worldW = cols * cell, ground = rows * cell;
 const int floorH = 6; // 한 층 = 6칸
 const int overhang = 9; // 받침 없이 옆으로 버틸 수 있는 칸 수
@@ -31,6 +31,19 @@ enum RoomKind {
 }
 
 enum SkyTheme { day, dusk, night }
+
+/// 건물 소재. 뒤로 갈수록 단단하다.
+enum Build {
+  wood('나무', 1.2),
+  brick('벽돌', 1.9),
+  concrete('콘크리트', 2.9),
+  steel('철골', 4.2),
+  alloy('특수 합금', 5.2);
+
+  const Build(this.label, this.tough);
+  final String label;
+  final double tough;
+}
 
 /// 학교를 이루는 건물 한 동. x, w는 칸 단위.
 class Block {
@@ -62,6 +75,7 @@ class Stage {
     required this.theme,
     required this.blocks,
     required this.rooms,
+    this.build = Build.brick,
   });
   final String name, desc;
   final double time; // 제한 시간(초)
@@ -69,6 +83,7 @@ class Stage {
   final SkyTheme theme;
   final List<Block> blocks;
   final List<RoomDef> rooms;
+  final Build build;
 
   int get left => blocks.first.x;
   int get right => blocks.map((b) => b.x + b.w).reduce((a, b) => a > b ? a : b);
@@ -80,56 +95,59 @@ class Stage {
 const stages = [
   Stage(
     name: '와르르초등학교',
-    desc: '아담한 3층',
-    time: 45,
+    desc: '알록달록 5층',
+    time: 50,
     tough: 2.4,
     theme: SkyTheme.day,
     blocks: [
-      Block(27, 17, 3, 0xFFF3C65F, 0xFFE07A4A),
-      Block(44, 13, 4, 0xFFF7EAD0, 0xFFE07A4A, main: true),
-      Block(57, 17, 3, 0xFF7CC3B4, 0xFFE07A4A),
+      Block(27, 17, 5, 0xFFF3C65F, 0xFFE07A4A),
+      Block(44, 13, 6, 0xFFF7EAD0, 0xFFE07A4A, main: true),
+      Block(57, 17, 5, 0xFF7CC3B4, 0xFFE07A4A),
     ],
     rooms: [
       RoomDef(0, 1, 0, RoomKind.science),
-      RoomDef(2, 2, 1, RoomKind.staff),
+      RoomDef(2, 3, 1, RoomKind.staff),
+      RoomDef(2, 0, 0, RoomKind.science),
     ],
   ),
   Stage(
     name: '우지끈중학교',
-    desc: '4층에 체육관까지',
-    time: 60,
+    desc: '6층에 체육관까지',
+    time: 65,
     tough: 3.2,
     theme: SkyTheme.dusk,
     blocks: [
-      Block(14, 25, 4, 0xFFC9694C, 0xFFF0E2C8),
-      Block(39, 13, 5, 0xFFF0E2C8, 0xFFA94C35, main: true),
-      Block(52, 17, 4, 0xFFC9694C, 0xFFF0E2C8),
-      Block(71, 18, 2, 0xFF8FA9BD, 0xFF3F6F91, gym: true),
+      Block(14, 25, 6, 0xFFC9694C, 0xFFF0E2C8),
+      Block(39, 13, 8, 0xFFF0E2C8, 0xFFA94C35, main: true),
+      Block(52, 17, 6, 0xFFC9694C, 0xFFF0E2C8),
+      Block(71, 18, 3, 0xFF8FA9BD, 0xFF3F6F91, gym: true),
     ],
     rooms: [
       RoomDef(0, 0, 1, RoomKind.science),
-      RoomDef(0, 3, 0, RoomKind.staff),
+      RoomDef(0, 4, 0, RoomKind.staff),
       RoomDef(2, 2, 1, RoomKind.science),
+      RoomDef(2, 5, 0, RoomKind.staff),
     ],
   ),
   Stage(
     name: '폭삭고등학교',
-    desc: '5층짜리 대형 학교',
-    time: 75,
+    desc: '8층짜리 대형 학교',
+    time: 80,
     tough: 4,
     theme: SkyTheme.night,
     blocks: [
-      Block(8, 33, 5, 0xFFD9D3C4, 0xFF5F7F9C),
-      Block(41, 15, 6, 0xFFA4553F, 0xFFE8DFCD, main: true),
-      Block(56, 25, 5, 0xFFD9D3C4, 0xFF5F7F9C),
-      Block(81, 9, 3, 0xFFA4553F, 0xFFE8DFCD),
+      Block(8, 33, 8, 0xFFD9D3C4, 0xFF5F7F9C),
+      Block(41, 15, 10, 0xFFA4553F, 0xFFE8DFCD, main: true),
+      Block(56, 25, 8, 0xFFD9D3C4, 0xFF5F7F9C),
+      Block(81, 9, 5, 0xFFA4553F, 0xFFE8DFCD),
     ],
     rooms: [
       RoomDef(0, 0, 2, RoomKind.science),
       RoomDef(0, 3, 1, RoomKind.staff),
       RoomDef(2, 1, 1, RoomKind.science),
       RoomDef(2, 4, 0, RoomKind.staff),
-      RoomDef(0, 4, 3, RoomKind.science),
+      RoomDef(0, 6, 3, RoomKind.science),
+      RoomDef(2, 6, 2, RoomKind.science),
     ],
   ),
 ];
@@ -142,7 +160,9 @@ double reachAt(int level) => 1 + .06 * (level - 1);
 double cooldownAt(int level) => 1 - .08 * (level - 1);
 
 /// 한 판이 끝나고 받는 코인.
-int coinsFor(int score) => score ~/ 100;
+/// 직접 만든 학교는 쉽게도 만들 수 있어서 절반만 준다.
+int coinsFor(int score, {bool reduced = false}) =>
+    score ~/ (reduced ? 200 : 100);
 
 enum Tool {
   hammer('망치', 0, 28, '누르고 있으면 계속 내려쳐요', 0, 150),
