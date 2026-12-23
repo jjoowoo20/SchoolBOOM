@@ -6,6 +6,10 @@
 
 망치부터 고양이 발, 운석까지 9가지 도구로 학교를 무너뜨리는 Flutter 게임
 
+### [▶ 지금 바로 플레이하기](https://jjoowoo20.github.io/SchoolBOOM/)
+
+설치 없이 PC와 휴대폰 브라우저에서 할 수 있어요.
+
 ![Flutter](https://img.shields.io/badge/Flutter-3.41-02569B?logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-3.11-0175C2?logo=dart&logoColor=white)
 ![Platform](https://img.shields.io/badge/Android%20%7C%20iOS%20%7C%20Web-23483D)
@@ -130,7 +134,7 @@ flutter run            # 연결된 휴대폰이나 에뮬레이터
 flutter run -d chrome  # 브라우저
 ```
 
-테스트는 `flutter test`로 돌려요.
+테스트는 `flutter test`로 돌리고, 웹에 새 버전을 올릴 때는 `bash tool/deploy_web.sh`를 실행해요.
 
 ## 어떻게 무너지나요?
 
