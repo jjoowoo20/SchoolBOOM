@@ -524,7 +524,7 @@ class WorldRenderer {
       _dashedCircle(
         c,
         Offset(g.px, g.py),
-        g.tool.aimRadius,
+        g.tool.aimRadius * g.reach(g.tool),
         _s(wait ? 0x4DFFFFFF : 0xD9FFFFFF, 2.5),
       );
     }

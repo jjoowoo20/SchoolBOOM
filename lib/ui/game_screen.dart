@@ -11,8 +11,8 @@ import '../game/engine.dart';
 import '../game/renderer.dart';
 import '../main.dart';
 import 'result_card.dart';
+import 'shop_screen.dart';
 import 'theme.dart';
-import 'title_screen.dart' show comma;
 import 'tool_bar.dart';
 import 'widgets.dart';
 
@@ -52,6 +52,8 @@ class _GameScreenState extends State<GameScreen>
   int? _pointer;
   Timer? _tipTimer;
   bool _tip = true;
+  String _tipText = '';
+  int _coins = 0;
 
   @override
   void initState() {
@@ -87,6 +89,7 @@ class _GameScreenState extends State<GameScreen>
     _g = Engine(
       stages[_stage],
       free: widget.free,
+      levels: widget.assets.records.levels,
       onSound: widget.assets.sound.play,
     );
     _g.sound(Sfx.bell);
@@ -125,6 +128,8 @@ class _GameScreenState extends State<GameScreen>
           _newRecord =
               !widget.free &&
               widget.assets.records.submit(_stage, g.finalScore);
+          _coins = widget.free ? 0 : coinsFor(g.finalScore);
+          widget.assets.records.addCoins(_coins);
         });
       }
     }
@@ -147,13 +152,18 @@ class _GameScreenState extends State<GameScreen>
 
   void _home() => Navigator.of(context).pop();
 
+  void _openShop() => Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => ShopScreen(assets: widget.assets)),
+  );
+
   void _toggleMute() => setState(() {
     final s = widget.assets.sound;
     widget.assets.records.muted = s.muted = !s.muted;
   });
 
-  void _showTip() {
+  void _showTip([String? message]) {
     _tip = true;
+    _tipText = message ?? _g.tool.tip;
     _tipTimer?.cancel();
     _tipTimer = Timer(const Duration(milliseconds: 2600), () {
       if (mounted) setState(() => _tip = false);
@@ -163,6 +173,13 @@ class _GameScreenState extends State<GameScreen>
   void _select(Tool t) {
     if (_g.phase != Phase.play || _paused) return;
     _g.sound(Sfx.click);
+    if (!_g.unlocked(t)) {
+      setState(
+        () =>
+            _showTip('${t.label}: 도구 창고에서 ${comma(t.unlockCost)}코인에 해금할 수 있어요'),
+      );
+      return;
+    }
     setState(() {
       _g.select(t);
       _showTip();
@@ -241,6 +258,8 @@ class _GameScreenState extends State<GameScreen>
                 ResultCard(
                   engine: _g,
                   newRecord: _newRecord,
+                  coins: _coins,
+                  onShop: _openShop,
                   onHome: _home,
                   onRetry: _restart,
                   onNext: _stage + 1 < stages.length
@@ -314,7 +333,7 @@ class _GameScreenState extends State<GameScreen>
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
-                      _g.tool.tip,
+                      _tipText,
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Colors.white, fontSize: 14),
                     ),

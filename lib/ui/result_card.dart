@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../game/config.dart';
 import '../game/engine.dart';
 import 'theme.dart';
-import 'title_screen.dart' show comma;
 import 'widgets.dart';
 
 /// 게임이 끝나면 나오는 철거 성적표.
@@ -12,13 +11,16 @@ class ResultCard extends StatelessWidget {
     super.key,
     required this.engine,
     required this.newRecord,
+    required this.coins,
+    required this.onShop,
     required this.onHome,
     required this.onRetry,
     this.onNext,
   });
   final Engine engine;
   final bool newRecord;
-  final VoidCallback onHome, onRetry;
+  final int coins; // 이번 판에서 받은 코인
+  final VoidCallback onHome, onRetry, onShop;
   final VoidCallback? onNext;
 
   @override
@@ -88,6 +90,7 @@ class ResultCard extends StatelessWidget {
                     '${comma(g.finalScore)}점',
                     display(24, Palette.ink),
                   ),
+                  if (!g.free) row('받은 코인', '+${comma(coins)}'),
                 ],
               ),
               const SizedBox(height: 12),
@@ -100,6 +103,8 @@ class ResultCard extends StatelessWidget {
                 BoardButton('다음 학교', primary: true, onPressed: onNext!),
                 const SizedBox(height: 8),
               ],
+              BoardButton('도구 창고', color: Palette.ink, onPressed: onShop),
+              const SizedBox(height: 8),
               Row(
                 spacing: 8,
                 children: [

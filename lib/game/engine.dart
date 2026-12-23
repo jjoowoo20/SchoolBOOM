@@ -69,10 +69,15 @@ class WreckingBall {
 
 /// 게임 규칙과 물리. 그리기와 분리돼 있어 테스트에서 화면 없이 돌릴 수 있다.
 class Engine {
-  Engine(this.stage, {this.free = false, this.onSound, int? seed})
-    : school = School.build(stage),
-      _rng = Random(seed),
-      time = stage.time {
+  Engine(
+    this.stage, {
+    this.free = false,
+    this.levels = const {},
+    this.onSound,
+    int? seed,
+  }) : school = School.build(stage),
+       _rng = Random(seed),
+       time = stage.time {
     grid = school.grid;
     total = school.total;
     jitter = List.generate(cols + 1, (_) => rnd(.6, 1.4));
@@ -80,6 +85,7 @@ class Engine {
 
   final Stage stage;
   final bool free;
+  final Map<Tool, int> levels; // 없는 도구는 1레벨, 0이면 잠김
   final void Function(Sfx sound, double volume)? onSound;
   final School school;
   final Random _rng;
@@ -123,7 +129,13 @@ class Engine {
   bool chance(double p) => _rng.nextDouble() < p;
   void sound(Sfx s, [double volume = 1]) => onSound?.call(s, volume);
 
-  double maxCooldown(Tool t) => t.cooldown * (free ? freeCooldown : 1);
+  int level(Tool t) => levels[t] ?? 1;
+  bool unlocked(Tool t) => level(t) > 0;
+  double power(Tool t) => powerAt(level(t));
+  double reach(Tool t) => reachAt(level(t));
+
+  double maxCooldown(Tool t) =>
+      t.cooldown * cooldownAt(level(t)) * (free ? freeCooldown : 1);
 
   /// 도구함에 표시할 대기 비율(0이면 사용 가능).
   double cooldownRatio(Tool t) {
@@ -517,7 +529,9 @@ class Engine {
   }
 
   // ───────── 도구 ─────────
-  void select(Tool t) => tool = t;
+  void select(Tool t) {
+    if (unlocked(t)) tool = t;
+  }
 
   void pointerDown(double x, double y) {
     if (phase != Phase.play) return;
@@ -591,7 +605,14 @@ class Engine {
     hammerT = 0;
     hammerX = px;
     hammerY = py;
-    if (blast(px, py, 30, 5.5, push: 170) > 0) {
+    if (blast(
+          px,
+          py,
+          30 * reach(Tool.hammer),
+          5.5 * power(Tool.hammer),
+          push: 170,
+        ) >
+        0) {
       addShake(3);
       sound(Sfx.crack);
       if (chance(.22)) {
@@ -616,13 +637,19 @@ class Engine {
           maxCooldown(Tool.laser) * (1.15 - laserEnergy).clamp(.15, 1);
       return;
     }
-    laserEnergy -= dt / (free ? 8 : 2.4);
+    laserEnergy -= dt / ((free ? 8 : 2.4) * power(Tool.laser));
     // 빔 끝이 지나간 자리만 자른다. 빠르게 그어도 끊기지 않게 직전 위치에서 잇는다.
     final fx = _laserX ?? px, fy = _laserY ?? py;
     final dx = px - fx, dy = py - fy;
     final n = max(1, (sqrt(dx * dx + dy * dy) / 8).ceil());
     for (var k = 1; k <= n; k++) {
-      blast(fx + dx * k / n, fy + dy * k / n, 13, 9, push: 60);
+      blast(
+        fx + dx * k / n,
+        fy + dy * k / n,
+        13 * reach(Tool.laser),
+        9 * power(Tool.laser),
+        push: 60,
+      );
     }
     _laserX = px;
     _laserY = py;
@@ -679,8 +706,8 @@ class Engine {
       final n = blast(
         b.x,
         b.y,
-        r + 7,
-        speed / 75,
+        (r + 7) * reach(Tool.ball),
+        speed / 75 * power(Tool.ball),
         push: 80,
         bx: b.vx * .4,
         by: b.vy * .4,

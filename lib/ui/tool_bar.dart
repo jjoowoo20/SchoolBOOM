@@ -90,7 +90,7 @@ class _ToolButton extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: selected,
-    label: tool.label,
+    label: engine.unlocked(tool) ? tool.label : '${tool.label} (잠김)',
     excludeSemantics: true,
     onTap: onTap,
     child: GestureDetector(
@@ -111,10 +111,23 @@ class _ToolButton extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              CustomPaint(
-                size: Size.square(height * .48),
-                painter: _IconPainter(tool),
-              ),
+              if (engine.unlocked(tool))
+                ToolIcon(tool, size: height * .48)
+              else
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Opacity(
+                      opacity: .25,
+                      child: ToolIcon(tool, size: height * .48),
+                    ),
+                    Icon(
+                      Icons.lock_rounded,
+                      size: height * .34,
+                      color: Palette.chalk,
+                    ),
+                  ],
+                ),
               const SizedBox(height: 2),
               FittedBox(
                 child: Text(
@@ -153,6 +166,16 @@ class _CooldownPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CooldownPainter old) => old.engine != engine;
+}
+
+class ToolIcon extends StatelessWidget {
+  const ToolIcon(this.tool, {super.key, required this.size});
+  final Tool tool;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.square(size), painter: _IconPainter(tool));
 }
 
 /// 32x32 기준으로 그린 도구 그림.

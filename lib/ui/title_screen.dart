@@ -4,6 +4,7 @@ import '../game/config.dart';
 import '../game/school_art.dart';
 import '../main.dart';
 import 'game_screen.dart';
+import 'shop_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -25,7 +26,31 @@ class _TitleScreenState extends State<TitleScreen> {
             GameScreen(assets: widget.assets, stage: stage, free: _free),
       ),
     );
-    if (mounted) setState(() {}); // 최고 점수 갱신
+    if (mounted) setState(() {}); // 최고 점수와 코인 갱신
+  }
+
+  Future<void> _openShop() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ShopScreen(assets: widget.assets),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  Widget _wallet() {
+    final records = widget.assets.records;
+    final canBuy = Tool.values.any(records.canBuy);
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 18,
+      runSpacing: 8,
+      children: [
+        CoinLabel(records.coins, size: 24),
+        BoardButton('도구 창고', primary: canBuy, onPressed: _openShop),
+      ],
+    );
   }
 
   @override
@@ -63,7 +88,9 @@ class _TitleScreenState extends State<TitleScreen> {
                       ),
                       const SizedBox(height: 20),
                       _stageList(wide),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 16),
+                      _wallet(),
+                      const SizedBox(height: 6),
                       _freeToggle(),
                     ],
                   );
@@ -113,7 +140,7 @@ class _TitleScreenState extends State<TitleScreen> {
         style: TextStyle(color: Palette.chalk, fontWeight: FontWeight.w700),
       ),
       subtitle: const Text(
-        '시간제한 없이, 도구 대기시간 거의 없이',
+        '시간제한 없이, 도구 대기시간 거의 없이. 코인은 안 나와요',
         style: TextStyle(color: Palette.chalk),
       ),
     ),
@@ -220,9 +247,3 @@ class _ThumbPainter extends CustomPainter {
   @override
   bool shouldRepaint(_ThumbPainter old) => old.art != art;
 }
-
-/// 1234567 → 1,234,567
-String comma(int n) => n.toString().replaceAllMapped(
-  RegExp(r'(\d)(?=(\d{3})+$)'),
-  (m) => '${m[1]},',
-);

@@ -46,3 +46,36 @@ app.*.map.json
 
 # Kotlin 빌드 임시 파일
 .kotlin/
+
+# 비밀번호, API 키, 인증서 (절대 올리지 않기)
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.p8
+*.key
+*.jks
+*.keystore
+*.mobileprovision
+key.properties
+google-services.json
+GoogleService-Info.plist
+service-account*.json
+
+# 앱 빌드 파일 (커서 깃허브에 맞지 않음)
+*.apk
+*.aab
+*.ipa
+
+# 내 컴퓨터에만 필요한 것
+local.properties
+.claude/settings.local.json
+.vscode/
+node_modules/
+*.hprof
+Thumbs.db
+desktop.ini
+
+# 테스트가 실패할 때 생기는 이미지
+**/failures/

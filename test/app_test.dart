@@ -22,12 +22,28 @@ void main() {
       final assets = await tester.runAsync(
         () async => GameAssets(
           [for (final s in stages) await SchoolArt.paint(s)],
-          Records(null),
+          Records(null)..addCoins(1000000),
           SoundBoard(),
         ),
       );
       await tester.pumpWidget(MaterialApp(home: TitleScreen(assets: assets!)));
       expect(find.text('학교 부수기'), findsOneWidget);
+
+      // 도구 창고에서 잠긴 도구를 모두 해금한다
+      final shop = find.text('도구 창고');
+      await tester.ensureVisible(shop);
+      await tester.tap(shop);
+      await tester.pumpAndSettle();
+      for (final t in Tool.values.where((t) => t.unlockCost > 0)) {
+        final buy = find.byKey(ValueKey('buy_${t.name}'));
+        await tester.scrollUntilVisible(buy, 80);
+        await tester.tap(buy);
+        await tester.pump();
+        expect(assets.records.level(t), 1);
+      }
+      await tester.tap(find.byTooltip('뒤로'));
+      await tester.pumpAndSettle();
+      final coins = assets.records.coins;
 
       final card = find.text(stages.first.name);
       await tester.ensureVisible(card);
@@ -59,6 +75,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 48));
       }
       expect(find.text('철거 성적표'), findsOneWidget);
+      expect(assets.records.coins, greaterThan(coins));
 
       final next = find.text('다음 학교');
       await tester.ensureVisible(next);

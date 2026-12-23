@@ -76,3 +76,46 @@ class BoardButton extends StatelessWidget {
           );
   }
 }
+
+/// 노란 동전과 개수.
+class CoinLabel extends StatelessWidget {
+  const CoinLabel(this.coins, {super.key, this.size = 20});
+  final int coins;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '코인 $coins개',
+    excludeSemantics: true,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Palette.yellow,
+            border: Border.all(
+              color: const Color(0xFFC98F1B),
+              width: size * .13,
+            ),
+          ),
+        ),
+        SizedBox(width: size * .3),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(comma(coins), style: display(size, Palette.yellow)),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// 1234567 → 1,234,567
+String comma(int n) => n.toString().replaceAllMapped(
+  RegExp(r'(\d)(?=(\d{3})+$)'),
+  (m) => '${m[1]},',
+);

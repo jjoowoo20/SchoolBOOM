@@ -43,7 +43,7 @@ class Bomb extends Entity {
       vy = 0;
     }
     if (fuse > 0) return true;
-    g.explode(x, y, 88, 11);
+    g.explode(x, y, 88 * g.reach(Tool.bomb), 11 * g.power(Tool.bomb));
     return false;
   }
 }
@@ -67,7 +67,7 @@ class Chalk extends Entity {
       g.dusts.add(Dust(x, y, 7, 0, 0, .7, .45));
     }
     if (d >= 20 && t <= 3) return true;
-    g.explode(x, y, 36, 7, color);
+    g.explode(x, y, 36 * g.reach(Tool.chalk), 7 * g.power(Tool.chalk), color);
     return false;
   }
 }
@@ -81,13 +81,14 @@ class Paw extends Entity {
   @override
   bool step(Engine g, double dt) {
     t += dt;
+    final power = g.power(Tool.paw), reach = g.reach(Tool.paw);
     if (!landed) {
       y = min(ty, y + 2000 * dt);
-      g.blast(x, y, 78, 9, push: 260, by: 160);
+      g.blast(x, y, 78 * reach, 9 * power, push: 260, by: 160);
       if (y >= ty) {
         landed = true;
         t = 0;
-        g.blast(x, y, 92, 12, push: 380);
+        g.blast(x, y, 92 * reach, 12 * power, push: 380);
         g.addShake(15);
         g.sound(Sfx.bigBoom, .9);
         g.addText('냥!', x, y - 100, 60, 0xFFFF8FA3);
@@ -122,8 +123,8 @@ class Tornado extends Entity {
         g.blast(
           xAt(y) + g.rnd(-1, 1) * (16 + h * 62),
           y,
-          18,
-          2.1 * g.stage.tough, // 튼튼한 학교에서도 제 몫을 하게
+          18 * g.reach(Tool.tornado),
+          2.1 * g.stage.tough * g.power(Tool.tornado), // 튼튼한 학교에서도 제 몫을 하게
           push: 60,
           bx: g.rnd(-260, 260),
           by: -260,
@@ -164,8 +165,8 @@ class Quake extends Entity {
         g.blast(
           (i % cols + .5) * cell,
           (i ~/ cols + .5) * cell,
-          32,
-          2.2 * g.stage.tough,
+          32 * g.reach(Tool.quake),
+          2.2 * g.stage.tough * g.power(Tool.quake),
           push: 90,
         );
       }
@@ -187,7 +188,13 @@ class Meteor extends Entity {
     final dx = tx - x, dy = ty - y, d = sqrt(dx * dx + dy * dy);
     final s = 1250 * dt;
     if (d <= s) {
-      g.explode(tx, ty, 158, 17, 0xFFFF7A2E);
+      g.explode(
+        tx,
+        ty,
+        158 * g.reach(Tool.meteor),
+        17 * g.power(Tool.meteor),
+        0xFFFF7A2E,
+      );
       g.shake = 26;
       g.flash = 1;
       g.slow = .5;
