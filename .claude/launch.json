@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "schoolboom", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "5177", "--bind", "127.0.0.1", "-d", "web_prototype"], "port": 5177 },
+    { "name": "flutter-web", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "5178", "--bind", "127.0.0.1", "-d", "build/web"], "port": 5178 }
+  ]
+}

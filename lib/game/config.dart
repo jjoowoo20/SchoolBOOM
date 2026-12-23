@@ -1,0 +1,173 @@
+/// 게임에서 자주 조절하는 값들. 화면(dart:ui)에 의존하지 않는다.
+library;
+
+const double cell = 12; // 한 칸의 크기(월드 px)
+const int cols = 100, rows = 46;
+const double worldW = cols * cell, ground = rows * cell;
+const int floorH = 6; // 한 층 = 6칸
+const int overhang = 9; // 받침 없이 옆으로 버틸 수 있는 칸 수
+const double gravity = 1150;
+const double crushSpeed = 200; // 이보다 느리게 떨어지면 부서지지 않고 얹힌다
+const double freeCooldown = .12; // 자유 모드의 대기시간 배율
+const double clearRatio = .985; // 이만큼 부수면 완전 철거
+
+enum Mat {
+  glass(1, 15),
+  wall(3, 10),
+  conc(5, 20),
+  roof(3, 12);
+
+  const Mat(this.hp, this.points);
+  final double hp;
+  final int points;
+}
+
+enum RoomKind {
+  science('과학실'),
+  staff('교무실');
+
+  const RoomKind(this.label);
+  final String label;
+}
+
+enum SkyTheme { day, dusk, night }
+
+/// 학교를 이루는 건물 한 동. x, w는 칸 단위.
+class Block {
+  const Block(
+    this.x,
+    this.w,
+    this.floors,
+    this.wall,
+    this.trim, {
+    this.main = false,
+    this.gym = false,
+  });
+  final int x, w, floors, wall, trim;
+  final bool main, gym;
+}
+
+class RoomDef {
+  const RoomDef(this.block, this.floor, this.bay, this.kind);
+  final int block, floor, bay;
+  final RoomKind kind;
+}
+
+class Stage {
+  const Stage({
+    required this.name,
+    required this.desc,
+    required this.time,
+    required this.tough,
+    required this.theme,
+    required this.blocks,
+    required this.rooms,
+  });
+  final String name, desc;
+  final double time; // 제한 시간(초)
+  final double tough; // 내구도 배율
+  final SkyTheme theme;
+  final List<Block> blocks;
+  final List<RoomDef> rooms;
+
+  int get left => blocks.first.x;
+  int get right => blocks.map((b) => b.x + b.w).reduce((a, b) => a > b ? a : b);
+  int get top => blocks
+      .map((b) => rows - b.floors * floorH - 6)
+      .reduce((a, b) => a < b ? a : b);
+}
+
+const stages = [
+  Stage(
+    name: '와르르초등학교',
+    desc: '아담한 3층',
+    time: 45,
+    tough: 2.4,
+    theme: SkyTheme.day,
+    blocks: [
+      Block(27, 17, 3, 0xFFF3C65F, 0xFFE07A4A),
+      Block(44, 13, 4, 0xFFF7EAD0, 0xFFE07A4A, main: true),
+      Block(57, 17, 3, 0xFF7CC3B4, 0xFFE07A4A),
+    ],
+    rooms: [
+      RoomDef(0, 1, 0, RoomKind.science),
+      RoomDef(2, 2, 1, RoomKind.staff),
+    ],
+  ),
+  Stage(
+    name: '우지끈중학교',
+    desc: '4층에 체육관까지',
+    time: 60,
+    tough: 3.2,
+    theme: SkyTheme.dusk,
+    blocks: [
+      Block(14, 25, 4, 0xFFC9694C, 0xFFF0E2C8),
+      Block(39, 13, 5, 0xFFF0E2C8, 0xFFA94C35, main: true),
+      Block(52, 17, 4, 0xFFC9694C, 0xFFF0E2C8),
+      Block(71, 18, 2, 0xFF8FA9BD, 0xFF3F6F91, gym: true),
+    ],
+    rooms: [
+      RoomDef(0, 0, 1, RoomKind.science),
+      RoomDef(0, 3, 0, RoomKind.staff),
+      RoomDef(2, 2, 1, RoomKind.science),
+    ],
+  ),
+  Stage(
+    name: '폭삭고등학교',
+    desc: '5층짜리 대형 학교',
+    time: 75,
+    tough: 4,
+    theme: SkyTheme.night,
+    blocks: [
+      Block(8, 33, 5, 0xFFD9D3C4, 0xFF5F7F9C),
+      Block(41, 15, 6, 0xFFA4553F, 0xFFE8DFCD, main: true),
+      Block(56, 25, 5, 0xFFD9D3C4, 0xFF5F7F9C),
+      Block(81, 9, 3, 0xFFA4553F, 0xFFE8DFCD),
+    ],
+    rooms: [
+      RoomDef(0, 0, 2, RoomKind.science),
+      RoomDef(0, 3, 1, RoomKind.staff),
+      RoomDef(2, 1, 1, RoomKind.science),
+      RoomDef(2, 4, 0, RoomKind.staff),
+      RoomDef(0, 4, 3, RoomKind.science),
+    ],
+  ),
+];
+
+enum Tool {
+  hammer('망치', 0, 28, '누르고 있으면 계속 내려쳐요'),
+  ball('철거공', 0, 0, '좌우로 크게 흔들어서 휘두르세요'),
+  bomb('폭탄', 1.3, 88, '아래층에 붙이면 위층이 통째로 무너져요'),
+  chalk('분필탄', 4, 62, '누른 곳으로 분필 미사일 10발이 날아가요'),
+  laser('레이저', 7, 0, '누른 채로 그으면 건물이 잘려요'),
+  paw('냥펀치', 6, 92, '하늘에서 거대한 고양이 발이 내려와요'),
+  tornado('회오리', 11, 40, '누른 곳에서 시작해 학교를 훑고 지나가요'),
+  quake('지진', 13, 0, '아무 데나 누르면 1층부터 금이 가요'),
+  meteor('운석', 15, 158, '제일 센 한 방. 떨어질 곳을 누르세요');
+
+  const Tool(this.label, this.cooldown, this.aimRadius, this.tip);
+  final String label, tip;
+  final double cooldown, aimRadius;
+}
+
+enum Sfx {
+  crack,
+  glass,
+  boom,
+  bigBoom,
+  rumble,
+  laser,
+  whoosh,
+  meow,
+  bell,
+  click,
+}
+
+/// 파괴율에 따른 성적.
+({String grade, String note}) gradeFor(int pct) => switch (pct) {
+  >= 95 => (grade: '수', note: '남은 게 없네요. 완벽합니다.'),
+  >= 80 => (grade: '우', note: '거의 다 부쉈어요. 조금만 더!'),
+  >= 60 => (grade: '미', note: '절반은 넘겼어요. 1층부터 노려보세요.'),
+  >= 40 => (grade: '양', note: '아직 수업이 가능한 상태입니다.'),
+  _ => (grade: '가', note: '학교가 너무 멀쩡해요.'),
+};

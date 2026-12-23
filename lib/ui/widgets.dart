@@ -1,0 +1,78 @@
+import 'package:flutter/material.dart';
+
+import 'theme.dart';
+
+/// 나무 테두리를 두른 칠판.
+class Chalkboard extends StatelessWidget {
+  const Chalkboard({super.key, required this.child, this.maxWidth = 820});
+  final Widget child;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(maxWidth: maxWidth),
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: Palette.woodDark,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Container(
+        margin: const EdgeInsets.all(3),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+        decoration: BoxDecoration(
+          color: Palette.board,
+          border: Border.all(color: Palette.wood, width: 11),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: child,
+      ),
+    ),
+  );
+}
+
+class BoardButton extends StatelessWidget {
+  const BoardButton(
+    this.label, {
+    super.key,
+    required this.onPressed,
+    this.primary = false,
+    this.color = Palette.chalk,
+  });
+  final String label;
+  final VoidCallback onPressed;
+  final bool primary;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(9),
+    );
+    const text = TextStyle(fontSize: 16, fontWeight: FontWeight.w700);
+    const size = Size(48, 48);
+    final child = Text(label, textAlign: TextAlign.center);
+    return primary
+        ? FilledButton(
+            onPressed: onPressed,
+            style: FilledButton.styleFrom(
+              backgroundColor: Palette.yellow,
+              foregroundColor: Palette.ink,
+              shape: shape,
+              textStyle: text,
+              minimumSize: size,
+            ),
+            child: child,
+          )
+        : OutlinedButton(
+            onPressed: onPressed,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: color,
+              side: BorderSide(color: color, width: 2),
+              shape: shape,
+              textStyle: text,
+              minimumSize: size,
+            ),
+            child: child,
+          );
+  }
+}

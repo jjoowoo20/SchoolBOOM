@@ -1,0 +1,263 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import '../game/config.dart';
+import '../game/engine.dart';
+import 'theme.dart';
+
+/// 분필 받침대 모양의 도구함.
+class ToolShelf extends StatelessWidget {
+  const ToolShelf({
+    super.key,
+    required this.engine,
+    required this.frame,
+    required this.selected,
+    required this.onSelect,
+  });
+  final Engine engine;
+  final Listenable frame;
+  final Tool selected;
+  final ValueChanged<Tool> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final perRow = size.width < 620 ? 5 : Tool.values.length;
+    final height = size.height < 480 ? 50.0 : (perRow == 5 ? 60.0 : 74.0);
+    Widget button(Tool t) => Expanded(
+      child: _ToolButton(
+        tool: t,
+        height: height,
+        engine: engine,
+        frame: frame,
+        selected: t == selected,
+        onTap: () => onSelect(t),
+      ),
+    );
+    return Container(
+      decoration: const BoxDecoration(
+        color: Palette.wood,
+        border: Border(top: BorderSide(color: Palette.woodDark, width: 6)),
+      ),
+      padding: const EdgeInsets.all(7),
+      child: SafeArea(
+        top: false,
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 860),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                for (var i = 0; i < Tool.values.length; i += perRow)
+                  Row(
+                    spacing: 6,
+                    children: [
+                      for (var k = i; k < i + perRow; k++)
+                        k < Tool.values.length
+                            ? button(Tool.values[k])
+                            : const Spacer(),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ToolButton extends StatelessWidget {
+  const _ToolButton({
+    required this.tool,
+    required this.height,
+    required this.engine,
+    required this.frame,
+    required this.selected,
+    required this.onTap,
+  });
+  final Tool tool;
+  final double height;
+  final Engine engine;
+  final Listenable frame;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    label: tool.label,
+    excludeSemantics: true,
+    onTap: onTap,
+    child: GestureDetector(
+      onTapDown: (_) => onTap(), // 급한 게임이라 누르는 순간 바꾼다
+      child: Container(
+        height: height,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: selected ? Palette.chalk : Palette.board,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          border: selected ? Border.all(color: Palette.yellow, width: 3) : null,
+        ),
+        child: CustomPaint(
+          foregroundPainter: _CooldownPainter(engine, tool, frame),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              CustomPaint(
+                size: Size.square(height * .48),
+                painter: _IconPainter(tool),
+              ),
+              const SizedBox(height: 2),
+              FittedBox(
+                child: Text(
+                  tool.label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.2,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? Palette.ink : Palette.chalk,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _CooldownPainter extends CustomPainter {
+  _CooldownPainter(this.engine, this.tool, Listenable frame)
+    : super(repaint: frame);
+  final Engine engine;
+  final Tool tool;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final h = size.height * engine.cooldownRatio(tool);
+    if (h <= 0) return;
+    canvas.drawRect(
+      Rect.fromLTWH(0, size.height - h, size.width, h),
+      Paint()..color = const Color(0xB3080E0C),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CooldownPainter old) => old.engine != engine;
+}
+
+/// 32x32 기준으로 그린 도구 그림.
+class _IconPainter extends CustomPainter {
+  _IconPainter(this.tool);
+  final Tool tool;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 32);
+    Paint f(int c) => Paint()..color = Color(c);
+    Paint s(int c, double w) => f(c)
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = w;
+    void dot(double x, double y, double r, int c) =>
+        canvas.drawCircle(Offset(x, y), r, f(c));
+    void box(double x, double y, double w, double h, int c) => canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(x, y, w, h),
+        const Radius.circular(2),
+      ),
+      f(c),
+    );
+    void poly(List<Offset> p, int c) =>
+        canvas.drawPath(Path()..addPolygon(p, true), f(c));
+
+    switch (tool) {
+      case Tool.hammer:
+        box(15, 12, 4, 18, 0xFFB9793F);
+        box(6, 5, 22, 10, 0xFF8D99A3);
+        box(6, 5, 6, 10, 0xFF5F6B75);
+      case Tool.ball:
+        canvas.drawLine(
+          const Offset(22, 2),
+          const Offset(16, 14),
+          s(0xFFA9A08C, 2.5),
+        );
+        dot(14, 21, 9, 0xFF68727C);
+        dot(11, 18, 2.6, 0xFFB4BEC7);
+      case Tool.bomb:
+        canvas.drawPath(
+          Path()
+            ..moveTo(20, 11)
+            ..quadraticBezierTo(22, 5, 27, 6),
+          s(0xFFB9793F, 2.5),
+        );
+        dot(15, 20, 10, 0xFF15181C);
+        dot(12, 17, 2.4, 0xFF767D86);
+        dot(28, 6, 3, 0xFFFF9D2E);
+      case Tool.chalk:
+        canvas.translate(16, 16);
+        canvas.rotate(pi / 4);
+        box(-10, -14, 6, 22, 0xFFFFD84D);
+        box(-3, -10, 6, 22, 0xFFDDE6EA);
+        box(4, -6, 6, 22, 0xFFFF8FA3);
+      case Tool.laser:
+        poly(const [Offset(16, 14), Offset(8, 31), Offset(24, 31)], 0xCC4FD9AB);
+        dot(16, 9, 6.5, 0xFF7FD4FF);
+        canvas.drawOval(
+          Rect.fromCenter(center: const Offset(16, 12), width: 28, height: 9),
+          f(0xFF8D99A3),
+        );
+      case Tool.paw:
+        canvas.drawOval(
+          Rect.fromCenter(center: const Offset(16, 21), width: 16, height: 14),
+          f(0xFFFF8FA3),
+        );
+        dot(6, 14, 3.6, 0xFFFF8FA3);
+        dot(12.5, 8, 3.8, 0xFFFF8FA3);
+        dot(20, 8, 3.8, 0xFFFF8FA3);
+        dot(26, 14, 3.6, 0xFFFF8FA3);
+      case Tool.tornado:
+        const lines = [(4, 28, 6), (7, 26, 12), (11, 23, 18), (13, 20, 24)];
+        for (final (a, b, y) in lines) {
+          canvas.drawLine(
+            Offset(a.toDouble(), y.toDouble()),
+            Offset(b.toDouble(), y.toDouble()),
+            s(0xFF8FB4C4, 3.4),
+          );
+        }
+        dot(17, 29.5, 1.8, 0xFF8FB4C4);
+      case Tool.quake:
+        canvas.drawPath(
+          Path()..addPolygon(const [
+            Offset(2, 20),
+            Offset(10, 20),
+            Offset(13, 10),
+            Offset(18, 28),
+            Offset(22, 15),
+            Offset(24, 20),
+            Offset(30, 20),
+          ], false),
+          s(0xFFF0583F, 3.2),
+        );
+      case Tool.meteor:
+        poly(const [Offset(30, 2), Offset(12, 12), Offset(20, 20)], 0xFFFF9D2E);
+        poly(const [Offset(26, 2), Offset(9, 14), Offset(15, 19)], 0xFFFFD84D);
+        dot(12, 20, 9, 0xFF8E6450);
+        dot(9, 18, 2.4, 0xFF523527);
+        dot(14, 23, 2, 0xFF523527);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_IconPainter old) => old.tool != tool;
+}

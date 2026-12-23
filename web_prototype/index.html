@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>스쿨붐 - 학교 부수기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="hud" hidden>
+  <div class="score">
+    <b id="score">0</b>
+    <span id="combo"></span>
+  </div>
+  <div class="mid">
+    <div id="time">60</div>
+    <div class="bar"><i id="barFill"></i><s style="left:60%"></s><s style="left:80%"></s><s style="left:95%"></s></div>
+    <div id="pct">파괴율 0%</div>
+  </div>
+  <div class="btns">
+    <button id="muteBtn" aria-label="소리 켜기/끄기"></button>
+    <button id="pauseBtn" aria-label="일시정지"><svg viewBox="0 0 24 24"><path d="M7 5v14M17 5v14"/></svg></button>
+  </div>
+</div>
+<div id="tip" hidden></div>
+<div id="tools" hidden></div>
+
+<div id="title" class="screen">
+  <div class="board">
+    <h1>학교 부수기</h1>
+    <p class="sub">방학이라 학교는 텅 비었어요. 마음껏 부수세요.</p>
+    <div id="stages"></div>
+    <label class="free"><input type="checkbox" id="freeMode"><span>자유 모드: 시간제한 없이, 도구 대기시간 거의 없이</span></label>
+  </div>
+</div>
+
+<div id="pause" class="screen" hidden>
+  <div class="board small">
+    <h2>쉬는 시간</h2>
+    <button class="btn main" id="resumeBtn">계속하기</button>
+    <button class="btn" id="restartBtn">처음부터</button>
+    <button class="btn" id="finishBtn">여기서 끝내기</button>
+    <button class="btn" id="homeBtn">학교 고르기</button>
+  </div>
+</div>
+
+<div id="result" class="screen" hidden>
+  <div class="report">
+    <h2>철거 성적표</h2>
+    <p id="rSchool"></p>
+    <table>
+      <tr><th>파괴율</th><td id="rPct"></td></tr>
+      <tr><th>최대 연쇄</th><td id="rCombo"></td></tr>
+      <tr><th>시간 보너스</th><td id="rBonus"></td></tr>
+      <tr class="tot"><th>총점</th><td id="rScore"></td></tr>
+    </table>
+    <div id="grade"></div>
+    <p id="rNote"></p>
+    <div class="row">
+      <button class="btn" id="rHome">학교 고르기</button>
+      <button class="btn" id="rAgain">다시 부수기</button>
+      <button class="btn main" id="rNext">다음 학교</button>
+    </div>
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>

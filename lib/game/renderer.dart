@@ -1,0 +1,700 @@
+import 'dart:math';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+
+import '../ui/theme.dart';
+import 'config.dart';
+import 'engine.dart';
+import 'school.dart';
+import 'school_art.dart';
+
+class _Sky {
+  const _Sky(
+    this.top,
+    this.bottom,
+    this.hill,
+    this.apt,
+    this.ground,
+    this.edge,
+    this.tree,
+    this.sun,
+  );
+  final Color top, bottom, hill, apt, ground, edge, tree, sun;
+}
+
+const _skies = {
+  SkyTheme.day: _Sky(
+    Color(0xFF4DB4DC),
+    Color(0xFFBFE8EA),
+    Color(0xFF7FB98A),
+    Color(0xFFA9D3D6),
+    Color(0xFFD9B77C),
+    Color(0xFFBD9558),
+    Color(0xFF4C9463),
+    Color(0xFFFFF3B8),
+  ),
+  SkyTheme.dusk: _Sky(
+    Color(0xFF5A4A86),
+    Color(0xFFFF9E6B),
+    Color(0xFF7A5B7D),
+    Color(0xFFB9748A),
+    Color(0xFFB98A62),
+    Color(0xFF936545),
+    Color(0xFF4D5A5C),
+    Color(0xFFFFE08A),
+  ),
+  SkyTheme.night: _Sky(
+    Color(0xFF101B3C),
+    Color(0xFF3D5785),
+    Color(0xFF1F3050),
+    Color(0xFF2B3F66),
+    Color(0xFF6C6D78),
+    Color(0xFF4E4F5C),
+    Color(0xFF1C3A40),
+    Color(0xFFF4EFD4),
+  ),
+};
+
+/// 화면 좌표와 게임 좌표를 잇는다.
+class Viewport {
+  Viewport(this.size, Stage st, double topInset) {
+    final x0 = st.left * cell, x1 = st.right * cell;
+    final hud = topInset + (size.height < 400 ? 44 : 100);
+    final needW = x1 - x0 + (size.width < 700 ? 40 : 220);
+    final needH = ground - st.top * cell + 66;
+    scale = min(
+      min(size.width / needW, max(80, size.height - hud) / needH),
+      1.7,
+    );
+    // 세로로 긴 화면에서는 땅을 올려서 학교를 가운데 쪽에 둔다
+    final spare = max(0.0, size.height - hud - needH * scale);
+    ox = size.width / 2 - (x0 + x1) / 2 * scale;
+    oy = size.height - 26 * scale - spare * .35 - ground * scale;
+  }
+  final Size size;
+  late final double scale, ox, oy;
+
+  Offset toWorld(Offset p) => Offset((p.dx - ox) / scale, (p.dy - oy) / scale);
+}
+
+/// 매 프레임 게임 상태를 그린다. 캐시한 이미지와 버퍼를 들고 있으므로 [dispose]가 필요하다.
+class WorldRenderer {
+  WorldRenderer(this.art) {
+    _puff = _makePuff();
+  }
+  final SchoolArt art;
+  final _rng = Random();
+  late final ui.Image _puff;
+  ui.Image? _bg;
+  Viewport? _bgFor;
+  bool calm = false; // 움직임 줄이기
+  bool showAim = false; // 마우스일 때만 조준 원 표시
+
+  static const _maxSprites = cols * rows;
+  final _xf = Float32List(_maxSprites * 4), _src = Float32List(_maxSprites * 4);
+  final _cxf = Float32List(_maxSprites * 4),
+      _csrc = Float32List(_maxSprites * 4);
+  int _n = 0, _cn = 0;
+  final _labels = <FloatText, (TextPainter, TextPainter)>{};
+
+  void dispose() {
+    _puff.dispose();
+    _bg?.dispose();
+    for (final (a, b) in _labels.values) {
+      a.dispose();
+      b.dispose();
+    }
+  }
+
+  static ui.Image _makePuff() {
+    final rec = ui.PictureRecorder();
+    Canvas(rec).drawCircle(
+      const Offset(32, 32),
+      32,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          const Offset(32, 32),
+          32,
+          const [Color(0xFFE2D6C2), Color(0x99D6C8B2), Color(0x00D2C4AE)],
+          [.1, .6, 1],
+        ),
+    );
+    final pic = rec.endRecording(), img = pic.toImageSync(64, 64);
+    pic.dispose();
+    return img;
+  }
+
+  double _r(double a, double b) => a + _rng.nextDouble() * (b - a);
+
+  void paint(Canvas c, Engine g, Viewport v, double dpr) {
+    if (!identical(_bgFor, v)) {
+      _bg?.dispose();
+      _bg = _paintBackground(v, dpr);
+      _bgFor = v;
+    }
+    final full = Offset.zero & v.size;
+    c.save();
+    c.clipRect(full);
+    c.drawImageRect(
+      _bg!,
+      Rect.fromLTWH(0, 0, _bg!.width.toDouble(), _bg!.height.toDouble()),
+      full,
+      Paint(),
+    );
+    c.save();
+    final sh = g.shake * (calm ? .15 : 1) * v.scale;
+    c.translate(v.ox + _r(-sh, sh), v.oy + _r(-sh, sh));
+    c.scale(v.scale);
+
+    _paintCells(c, g);
+    for (final e in g.entities) {
+      c.save();
+      _paintEntity(c, e);
+      c.restore();
+    }
+    _paintHeap(c, g);
+    _paintParticles(c, g);
+    final dust = Paint()..filterQuality = FilterQuality.low;
+    const puffSrc = Rect.fromLTWH(0, 0, 64, 64);
+    for (final d in g.dusts) {
+      dust.color = Color.fromRGBO(0, 0, 0, d.alpha * min(1, d.life * 1.6));
+      c.drawImageRect(
+        _puff,
+        puffSrc,
+        Rect.fromCircle(center: Offset(d.x, d.y), radius: d.r),
+        dust,
+      );
+    }
+    if (g.phase == Phase.play) _paintTool(c, g);
+    _paintTexts(c, g, v);
+    c.restore();
+    if (g.flash > .02 && !calm) {
+      c.drawRect(
+        full,
+        Paint()..color = Color.fromRGBO(255, 244, 214, min(1, g.flash) * .75),
+      );
+    }
+    c.restore();
+  }
+
+  // ───────── 학교 칸들 ─────────
+  void _sprite(Cell e, double x, double y) {
+    var i = _n++ * 4;
+    _xf[i] = 1 / artScale;
+    _xf[i + 1] = 0;
+    _xf[i + 2] = x;
+    _xf[i + 3] = y;
+    _src[i] = e.sx * tile;
+    _src[i + 1] = e.sy * tile;
+    _src[i + 2] = (e.sx + 1) * tile;
+    _src[i + 3] = (e.sy + 1) * tile;
+    if (!e.cracked) return;
+    i = _cn++ * 4;
+    final k = (e.sx * 7 + e.sy * 13) % crackTiles;
+    _cxf[i] = 1 / artScale;
+    _cxf[i + 1] = 0;
+    _cxf[i + 2] = x;
+    _cxf[i + 3] = y;
+    _csrc[i] = k * tile;
+    _csrc[i + 1] = rows * tile;
+    _csrc[i + 2] = (k + 1) * tile;
+    _csrc[i + 3] = (rows + 1) * tile;
+  }
+
+  void _paintCells(Canvas c, Engine g) {
+    _n = _cn = 0;
+    for (var i = 0; i < g.grid.length; i++) {
+      final e = g.grid[i];
+      if (e != null) _sprite(e, i % cols * cell, i ~/ cols * cell);
+    }
+    for (final ch in g.chunks) {
+      final w = min(1.5, ch.vy / 260), jx = _r(-w, w);
+      for (final e in ch.cells.values) {
+        _sprite(e, e.x * cell + jx, e.y * cell + ch.off);
+      }
+    }
+    // 칸 사이에 실금이 보이지 않게 안티앨리어싱을 끈다
+    final p = Paint()
+      ..isAntiAlias = false
+      ..filterQuality = FilterQuality.low;
+    void draw(Float32List xf, Float32List src, int n) {
+      if (n == 0) return;
+      c.drawRawAtlas(
+        art.image,
+        Float32List.sublistView(xf, 0, n * 4),
+        Float32List.sublistView(src, 0, n * 4),
+        null,
+        null,
+        null,
+        p,
+      );
+    }
+
+    draw(_xf, _src, _n);
+    draw(_cxf, _csrc, _cn);
+  }
+
+  void _paintHeap(Canvas c, Engine g) {
+    final path = Path()..moveTo(-20, ground + 2);
+    for (var i = 0; i <= cols; i++) {
+      var s = 0.0;
+      for (var j = max(0, i - 3); j <= min(cols - 1, i + 2); j++) {
+        s += g.heap[j];
+      }
+      path.lineTo(i * cell, ground + 2 - s / 6 * g.jitter[i]);
+    }
+    path
+      ..lineTo(worldW + 20, ground + 2)
+      ..close();
+    c.drawPath(path, Paint()..color = const Color(0xFF8F8372));
+  }
+
+  void _paintParticles(Canvas c, Engine g) {
+    final pos = <Offset>[], col = <Color>[];
+    void quad(Particle p, double w, double h, double alpha) {
+      final cs = cos(p.rot), sn = sin(p.rot);
+      Offset at(double x, double y) =>
+          Offset(p.x + x * cs - y * sn, p.y + x * sn + y * cs);
+      final a = at(-w, -h), b = at(w, -h), d = at(w, h), e = at(-w, h);
+      pos.addAll([a, b, d, a, d, e]);
+      final color = Color(p.color).withValues(alpha: alpha);
+      for (var i = 0; i < 6; i++) {
+        col.add(color);
+      }
+    }
+
+    for (final p in g.parts) {
+      final alpha = min(1.0, p.life * 2.5);
+      if (p.kind == Bit.shard) quad(p, p.w / 2, p.h / 2, alpha);
+      if (p.kind == Bit.spark) {
+        final z = (3 + p.life * 7) / 2;
+        quad(p, z, z, alpha);
+      }
+    }
+    if (pos.isNotEmpty) {
+      final v = ui.Vertices(ui.VertexMode.triangles, pos, colors: col);
+      c.drawVertices(v, BlendMode.dst, Paint());
+      v.dispose();
+    }
+
+    final sheet = Paint(), line = Paint();
+    final red = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6;
+    final steel = Paint()..strokeWidth = 2.6;
+    for (final p in g.parts) {
+      if (p.kind != Bit.paper && p.kind != Bit.desk) continue;
+      final a = min(1.0, p.life * 2.5);
+      c.save();
+      c.translate(p.x, p.y);
+      c.rotate(p.rot);
+      if (p.kind == Bit.paper) {
+        c.drawRect(
+          const Rect.fromLTWH(-7, -9, 14, 18),
+          sheet..color = Color.fromRGBO(255, 253, 244, a),
+        );
+        line.color = Color.fromRGBO(181, 176, 162, a);
+        c.drawRect(const Rect.fromLTWH(-5, -2, 10, 1.4), line);
+        c.drawRect(const Rect.fromLTWH(-5, 2, 10, 1.4), line);
+        c.drawRect(const Rect.fromLTWH(-5, 6, 7, 1.4), line);
+        red.color = Color.fromRGBO(224, 64, 43, a);
+        if (p.zero) {
+          c.drawCircle(const Offset(3, -5), 2.6, red);
+        } else {
+          c.drawLine(const Offset(-1, -8), const Offset(5, -2), red);
+        }
+      } else {
+        steel.color = Color.fromRGBO(95, 107, 117, a);
+        c.drawLine(const Offset(-11, -4), const Offset(-11, 11), steel);
+        c.drawLine(const Offset(11, -4), const Offset(11, 11), steel);
+        c.drawRect(
+          const Rect.fromLTWH(-14, -9, 28, 5),
+          sheet..color = Color.fromRGBO(200, 147, 90, a),
+        );
+      }
+      c.restore();
+    }
+  }
+
+  // ───────── 움직이는 것들 ─────────
+  static Paint _f(int argb) => Paint()..color = Color(argb);
+  static Paint _s(int argb, double w) => Paint()
+    ..color = Color(argb)
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round
+    ..strokeWidth = w;
+
+  void _paintEntity(Canvas c, Entity e) {
+    switch (e) {
+      case Delayed() || Quake():
+        break;
+      case Boom():
+        final q = 1 - pow(1 - e.t, 3).toDouble(), a = max(0.0, 1 - e.t);
+        final o = Offset(e.x, e.y);
+        c.drawCircle(
+          o,
+          e.r * q,
+          Paint()..color = Color(e.color).withValues(alpha: a),
+        );
+        c.drawCircle(
+          o,
+          e.r * q * .62 * (1 - e.t * .6),
+          Paint()..color = Color.fromRGBO(255, 246, 214, a),
+        );
+        c.drawCircle(
+          o,
+          e.r * (.4 + q),
+          _s(0xFFFFFFFF, 7 * a)..color = Color.fromRGBO(255, 255, 255, a),
+        );
+      case Bomb():
+        c.translate(e.x, e.y);
+        c.scale(1 + max(0, .4 - e.fuse) * .8);
+        final red = e.fuse < .5 && e.fuse * 14 % 2 < 1;
+        c.drawCircle(Offset.zero, 15, _f(red ? 0xFFE0402B : 0xFF30343A));
+        c.drawCircle(const Offset(-5, -5), 3.6, _f(0xFF767D86));
+        c.drawPath(
+          Path()
+            ..moveTo(7, -13)
+            ..quadraticBezierTo(10, -23, 19, -21),
+          _s(0xFFB9793F, 3),
+        );
+        c.drawCircle(const Offset(19, -21), _r(3, 7), _f(0xFFFFD84D));
+      case Chalk():
+        c.translate(e.x, e.y);
+        c.rotate(atan2(e.vy, e.vx));
+        c.drawRect(Rect.fromLTWH(-17 - _r(6, 18), -3, 14, 6), _f(0xFFFF9D2E));
+        c.drawRect(const Rect.fromLTWH(-17, -5, 34, 10), _f(e.color));
+        c.drawRect(const Rect.fromLTWH(-17, 1, 34, 4), _f(0x26000000));
+      case Paw():
+        _paintPaw(c, e);
+      case Tornado():
+        for (var i = 0; i < 26; i++) {
+          final h = i / 25, y = ground - h * (ground + 40), w = 14 + h * 100;
+          c.drawArc(
+            Rect.fromCenter(
+              center: Offset(e.xAt(y), y),
+              width: w * 2,
+              height: 14 + h * 26,
+            ),
+            e.t * 13 + i * .7,
+            4.2,
+            false,
+            _s(i % 3 != 0 ? 0x80C4CDCC : 0x8C6E7A7E, 9 + h * 12),
+          );
+        }
+      case Meteor():
+        _dashedCircle(c, Offset(e.tx, e.ty), 60, _s(0xD9E0402B, 4));
+        c.translate(e.x, e.y);
+        c.rotate(atan2(e.ty - e.y, e.tx - e.x));
+        for (final (l, w, col) in const [
+          (230.0, 44.0, 0xFFFF7A2E),
+          (150.0, 32.0, 0xFFFFD84D),
+        ]) {
+          c.drawPath(
+            Path()..addPolygon([
+              Offset(0, -w),
+              Offset(-l * _r(.85, 1.1), 0),
+              Offset(0, w),
+            ], true),
+            _f(col),
+          );
+        }
+        c.rotate(e.t * 5);
+        c.drawPath(
+          Path()..addPolygon([
+            for (var i = 0; i < 9; i++)
+              Offset.fromDirection(i / 9 * 2 * pi, i.isOdd ? 42 : 49),
+          ], true),
+          _f(0xFF7A5442),
+        );
+        final pit = _f(0xFF523527);
+        c.drawCircle(const Offset(-14, -10), 10, pit);
+        c.drawCircle(const Offset(16, 6), 8, pit);
+        c.drawCircle(const Offset(-4, 20), 6, pit);
+    }
+  }
+
+  void _paintPaw(Canvas c, Paw e) {
+    c.translate(e.x, e.y);
+    // 세로로 긴 화면에서도 팔이 끊겨 보이지 않을 만큼 길게
+    c.drawRect(const Rect.fromLTWH(-52, -3000, 104, 2970), _f(0xFFF2A14B));
+    final stripes = Path();
+    for (var i = 1; i < 36; i++) {
+      final y = -i * 82.0;
+      stripes
+        ..addPolygon([
+          Offset(-52, y - 60),
+          Offset(-8, y - 48),
+          Offset(-52, y - 36),
+        ], true)
+        ..addPolygon([
+          Offset(52, y - 80),
+          Offset(8, y - 68),
+          Offset(52, y - 56),
+        ], true);
+    }
+    c.drawPath(stripes, _f(0xFFD27F2C));
+    final fur = _f(0xFFFFF4E2), pad = _f(0xFFFF8FA3);
+    c.drawOval(
+      Rect.fromCenter(center: const Offset(0, -10), width: 160, height: 136),
+      fur,
+    );
+    const toes = [-54.0, -19.0, 19.0, 54.0];
+    for (final x in toes) {
+      c.drawCircle(Offset(x, 38 - x.abs() * .28), 26, fur);
+    }
+    c.drawOval(
+      Rect.fromCenter(center: const Offset(0, -14), width: 70, height: 54),
+      pad,
+    );
+    for (final x in toes) {
+      c.drawCircle(Offset(x, 36 - x.abs() * .28), 12, pad);
+    }
+  }
+
+  void _dashedCircle(Canvas c, Offset o, double r, Paint p) {
+    final n = max(8, (2 * pi * r / 17).round()), step = 2 * pi / n;
+    final rect = Rect.fromCircle(center: o, radius: r);
+    p.strokeCap = StrokeCap.butt;
+    for (var i = 0; i < n; i++) {
+      c.drawArc(rect, i * step, step * .56, false, p);
+    }
+  }
+
+  void _paintTool(Canvas c, Engine g) {
+    if (g.hammerT case final t?) {
+      c.save();
+      c.translate(g.hammerX + 48, g.hammerY + 34);
+      c.rotate(-.1 + (1 - min(1, t * 3)) * .9);
+      c.drawRect(const Rect.fromLTWH(-44, -30, 78, 11), _f(0xFFB9793F));
+      c.drawRect(const Rect.fromLTWH(-64, -58, 28, 62), _f(0xFF8D99A3));
+      c.drawRect(const Rect.fromLTWH(-64, -8, 28, 12), _f(0xFF5F6B75));
+      c.restore();
+    }
+    if (g.ball case final b?) {
+      final hook = Offset(b.ax, b.ay), o = Offset(b.x, b.y);
+      final rope = _s(0xFF3A3F45, 4);
+      c.drawLine(Offset(b.ax, -3000), hook, rope);
+      c.drawLine(hook, o, rope);
+      c.drawRect(
+        Rect.fromCenter(center: hook, width: 22, height: 18),
+        _f(0xFFFFD84D),
+      );
+      c.drawCircle(o, WreckingBall.radius, _f(0xFF4B535B));
+      c.drawCircle(o - const Offset(9, 9), 7, _f(0xFF8D99A3));
+    }
+    if (g.tool == Tool.laser) {
+      final u = Offset(g.ufoX, g.ufoY);
+      if (g.laserOn) {
+        for (final (w, col) in const [
+          (20.0, 0x596FF2C4),
+          (10.0, 0xFF6FF2C4),
+          (4.0, 0xFFFFFFFF),
+        ]) {
+          c.drawLine(
+            u + const Offset(0, 14),
+            Offset(g.px, g.py),
+            _s(col, w * _r(.8, 1.15)),
+          );
+        }
+      }
+      c.drawCircle(u - const Offset(0, 5), 25, _f(0xFF7FD4FF));
+      c.drawOval(
+        Rect.fromCenter(center: u, width: 116, height: 32),
+        _f(0xFF8D99A3),
+      );
+      for (var i = -2; i < 3; i++) {
+        final on = ((g.clock * 6).floor() + i).isOdd;
+        c.drawCircle(
+          u + Offset(i * 20, 3),
+          4,
+          _f(on ? 0xFFFFD84D : 0xFFE0402B),
+        );
+      }
+      final bar = Rect.fromLTWH(u.dx - 40, u.dy - 46, 80, 7);
+      c.drawRect(bar, _f(0x80000000));
+      c.drawRect(
+        Rect.fromLTWH(bar.left, bar.top, 80 * max(0, g.laserEnergy), 7),
+        _f(0xFF6FF2C4),
+      );
+    } else if (showAim && g.tool.aimRadius > 0) {
+      final wait = g.cooldowns[g.tool.index] > 0;
+      _dashedCircle(
+        c,
+        Offset(g.px, g.py),
+        g.tool.aimRadius,
+        _s(wait ? 0x4DFFFFFF : 0xD9FFFFFF, 2.5),
+      );
+    }
+  }
+
+  void _paintTexts(Canvas c, Engine g, Viewport v) {
+    _labels.removeWhere((t, p) {
+      if (g.texts.contains(t)) return false;
+      p.$1.dispose();
+      p.$2.dispose();
+      return true;
+    });
+    TextPainter make(FloatText t, Paint p) {
+      final base = display(t.size);
+      return TextPainter(
+        text: TextSpan(
+          text: t.text,
+          style: TextStyle(
+            fontFamily: base.fontFamily,
+            fontFamilyFallback: base.fontFamilyFallback,
+            fontSize: t.size,
+            height: 1.1,
+            foreground: p,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+    }
+
+    for (final t in g.texts) {
+      final (stroke, fill) = _labels[t] ??= (
+        make(
+          t,
+          Paint()
+            ..color = Palette.ink
+            ..style = PaintingStyle.stroke
+            ..strokeJoin = StrokeJoin.round
+            ..strokeWidth = t.size * .17,
+        ),
+        make(t, Paint()..color = Color(t.color)),
+      );
+      // 화면이 작으면 글씨를 키우되 화면 폭을 넘지 않게 한다
+      final screenW = v.size.width / v.scale;
+      final z = min(
+        (1.5 - .5 * min(1, t.t * 7)) * (.8 / v.scale).clamp(1, 1.6),
+        (screenW - 24) / fill.width,
+      );
+      final half = fill.width * z / 2 + 10, lo = -v.ox / v.scale + half;
+      final hi = (v.size.width - v.ox) / v.scale - half;
+      c.save();
+      c.translate(lo > hi ? (lo + hi) / 2 : t.x.clamp(lo, hi), t.y - t.t * 30);
+      c.scale(z * (t.t > .9 ? max(0, (1.1 - t.t) / .2) : 1)); // 끝날 때 줄어든다
+      final o = Offset(-fill.width / 2, -fill.height / 2);
+      stroke.paint(c, o);
+      fill.paint(c, o);
+      c.restore();
+    }
+  }
+
+  // ───────── 배경 ─────────
+  ui.Image _paintBackground(Viewport v, double dpr) {
+    final W = v.size.width, H = v.size.height;
+    final rec = ui.PictureRecorder(), c = Canvas(rec)..scale(dpr);
+    final theme = art.stage.theme, k = _skies[theme]!;
+    final gy = v.oy + ground * v.scale, night = theme == SkyTheme.night;
+    final rng = Random(7);
+    double r(double a, double b) => a + rng.nextDouble() * (b - a);
+
+    c.drawRect(
+      Rect.fromLTWH(0, 0, W, H),
+      Paint()
+        ..shader = ui.Gradient.linear(Offset.zero, Offset(0, gy), [
+          k.top,
+          k.bottom,
+        ]),
+    );
+    if (night) {
+      for (var i = 0; i < 90; i++) {
+        c.drawRect(
+          Rect.fromLTWH(r(0, W), r(0, gy * .7), 2, 2),
+          Paint()..color = Color.fromRGBO(255, 255, 255, r(.3, .9)),
+        );
+      }
+    }
+    c.drawCircle(
+      Offset(W * .82, gy * (theme == SkyTheme.dusk ? .62 : .3)),
+      min(42, W * .08),
+      Paint()..color = k.sun,
+    );
+    void blob(
+      Color color,
+      List<(double, double, double)> circles, [
+      Rect? box,
+    ]) {
+      var path = Path();
+      for (final (x, y, q) in circles) {
+        path = Path.combine(
+          PathOperation.union,
+          path,
+          Path()..addOval(Rect.fromCircle(center: Offset(x, y), radius: q)),
+        );
+      }
+      if (box != null) {
+        path = Path.combine(PathOperation.union, path, Path()..addRect(box));
+      }
+      c.drawPath(path, Paint()..color = color);
+    }
+
+    if (!night) {
+      for (var i = 0; i < 6; i++) {
+        final x = r(0, W), y = gy * r(.12, .52), q = r(14, 30);
+        blob(const Color(0x8CFFFFFF), [
+          (x, y, q),
+          (x + q * 1.2, y - q * .4, q * 1.2),
+          (x + q * 2.6, y, q),
+        ], Rect.fromLTWH(x, y, q * 2.6, q));
+      }
+    }
+    final u = max(.55, v.scale);
+    final apt = Paint()..color = k.apt;
+    final win = Paint()
+      ..color = night ? const Color(0x73FFE18C) : const Color(0x47FFFFFF);
+    for (var x = -20.0; x < W;) {
+      final w = r(46, 86) * u, h = r(110, 260) * u;
+      c.drawRect(Rect.fromLTWH(x, gy - h, w, h), apt);
+      for (var yy = gy - h + 10 * u; yy < gy - 10; yy += 14 * u) {
+        for (var xx = x + 7 * u; xx < x + w - 8 * u; xx += 12 * u) {
+          if (rng.nextDouble() < .6) {
+            c.drawRect(Rect.fromLTWH(xx, yy, 6 * u, 6 * u), win);
+          }
+        }
+      }
+      x += w + r(0, 46) * u;
+    }
+    final hill = Path()..moveTo(0, gy);
+    for (var x = 0.0; x <= W + 20; x += 20) {
+      hill.lineTo(
+        x,
+        gy - (46 + sin(x * .006 + 1) * 24 + sin(x * .017) * 9) * u,
+      );
+    }
+    hill
+      ..lineTo(W + 20, gy)
+      ..close();
+    c.drawPath(hill, Paint()..color = k.hill);
+    for (var x = 10.0; x < W; x += r(58, 108) * u) {
+      final q = r(17, 30) * u;
+      c.drawRect(
+        Rect.fromLTWH(x - 3 * u, gy - 34 * u, 6 * u, 34 * u),
+        Paint()..color = const Color(0xFF5B4330),
+      );
+      blob(k.tree, [
+        (x, gy - 40 * u, q),
+        (x - q * .7, gy - 30 * u, q * .75),
+        (x + q * .7, gy - 30 * u, q * .75),
+      ]);
+    }
+    c.drawRect(Rect.fromLTWH(0, gy, W, H - gy), Paint()..color = k.ground);
+    c.drawRect(Rect.fromLTWH(0, gy, W, 5), Paint()..color = k.edge);
+    c.drawOval(
+      Rect.fromCenter(
+        center: Offset(W / 2, gy + 90 * u),
+        width: W * .84,
+        height: 124 * u,
+      ),
+      _s(0x80FFFFFF, 3),
+    );
+    final pic = rec.endRecording();
+    final img = pic.toImageSync((W * dpr).ceil(), (H * dpr).ceil());
+    pic.dispose();
+    return img;
+  }
+}
