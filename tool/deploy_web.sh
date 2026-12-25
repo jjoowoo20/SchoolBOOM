@@ -3,15 +3,17 @@
 # 프로젝트 폴더의 Git Bash에서: bash tool/deploy_web.sh
 set -euo pipefail
 export MSYS_NO_PATHCONV=1 # Git Bash가 /SchoolBOOM/을 윈도우 경로로 바꾸지 않게
-flutter build web --release --no-wasm-dry-run --base-href /SchoolBOOM/
+# 시험용 서버가 쓰는 build/web은 건드리지 않게 따로 만든다
+out=build/web_deploy
+flutter build web --release --no-wasm-dry-run --base-href /SchoolBOOM/ --output "$out"
 unset MSYS_NO_PATHCONV
-grep -q 'base href="/SchoolBOOM/"' build/web/index.html
+grep -q 'base href="/SchoolBOOM/"' "$out/index.html"
 url=$(git remote get-url origin)
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 git clone -q --depth 1 --branch gh-pages "$url" "$dir"
 find "$dir" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-cp -r build/web/. "$dir/"
+cp -r "$out/." "$dir/"
 rm -f "$dir/.last_build_id"
 touch "$dir/.nojekyll"
 git -C "$dir" add -A

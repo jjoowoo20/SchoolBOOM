@@ -11,6 +11,7 @@ class Cell {
   final int sx, sy;
   double hp;
   bool cracked = false;
+  bool repaired = false; // 수리 로봇이 고친 칸. 다시 부숴도 점수는 없다
   int room = -1;
   int x = 0, y = 0; // 덩어리로 떨어질 때 떼어진 자리
 }

@@ -71,6 +71,13 @@ class RoomDef {
   final RoomKind kind;
 }
 
+/// 보스 학교가 쓰는 능력.
+class Boss {
+  const Boss({this.shield = false, this.seize = false});
+  final bool shield; // 부술 때까지 피해를 막는 방어막
+  final bool seize; // 쓰던 도구를 잠깐 압수
+}
+
 class Stage {
   const Stage({
     required this.name,
@@ -81,6 +88,8 @@ class Stage {
     required this.blocks,
     required this.rooms,
     this.build = Build.brick,
+    this.bots = 0,
+    this.boss,
     String? sign,
   }) : sign = sign ?? name;
   final String name, desc;
@@ -91,6 +100,8 @@ class Stage {
   final List<Block> blocks;
   final List<RoomDef> rooms;
   final Build build;
+  final int bots; // 돌아다니는 수리 로봇 수
+  final Boss? boss;
 
   int get left => blocks.first.x;
   int get right => blocks.map((b) => b.x + b.w).reduce((a, b) => a > b ? a : b);

@@ -5,6 +5,7 @@ import 'config.dart';
 import 'school.dart';
 
 part 'entities.dart';
+part 'hazards.dart';
 
 enum Phase { play, ending, result }
 
@@ -101,6 +102,7 @@ class Engine {
   List<Particle> parts = [];
   List<Dust> dusts = [];
   List<Entity> entities = [];
+  late final Hazards hazards = Hazards(this);
   List<FloatText> texts = [];
 
   Phase phase = Phase.play;
@@ -151,6 +153,7 @@ class Engine {
 
   /// 도구함에 표시할 대기 비율(0이면 사용 가능).
   double cooldownRatio(Tool t) {
+    if (hazards.seized(t)) return hazards.seizeRatio;
     if (t == Tool.laser && laserOn) return 1 - laserEnergy;
     final full = maxCooldown(t);
     return full == 0 ? 0 : (cooldowns[t.index] / full).clamp(0, 1);
@@ -204,7 +207,7 @@ class Engine {
     _streakT = 1.3;
     if (_scoring) {
       bestStreak = max(bestStreak, streak);
-      score += c.mat.points * multiplier;
+      if (!c.repaired) score += c.mat.points * multiplier;
     }
     final gx = (wx / cell).floor().clamp(0, cols - 1);
     heap[gx] = min(34, heap[gx] + .95);
@@ -324,6 +327,8 @@ class Engine {
     double bx = 0,
     double by = 0,
   }) {
+    hazards.hitBots(x, y, r, dmg);
+    final blocked = hazards.absorb(x, y, r, dmg);
     var n = 0;
     void hit(double dx, double dy, bool Function(double, double, double) fn) {
       final d = sqrt(dx * dx + dy * dy);
@@ -338,7 +343,7 @@ class Engine {
     final x1 = min(cols - 1, ((x + r) / cell).floor());
     final y0 = max(0, ((y - r) / cell).floor());
     final y1 = min(rows - 1, ((y + r) / cell).floor());
-    for (var gy = y0; gy <= y1; gy++) {
+    for (var gy = y0; gy <= y1 && !blocked; gy++) {
       for (var gx = x0; gx <= x1; gx++) {
         if (grid[gy * cols + gx] == null) continue;
         hit(
@@ -582,6 +587,7 @@ class Engine {
   void pointerUp() => down = false;
 
   void _useTool() {
+    if (hazards.seized(tool)) return;
     final x = px, y = py;
     if (tool == Tool.hammer) return _swing();
     if (tool == Tool.ball || cooldowns[tool.index] > 0) return;
@@ -649,7 +655,7 @@ class Engine {
   }
 
   void _swing() {
-    if (_hold > 0) return;
+    if (_hold > 0 || hazards.seized(tool)) return;
     _hold = .17;
     hammerT = 0;
     hammerX = px;
@@ -680,7 +686,10 @@ class Engine {
       if (cooldowns[Tool.laser.index] <= 0) laserEnergy = 1;
       return;
     }
-    if (!down || tool != Tool.laser || laserEnergy <= 0) {
+    if (!down ||
+        tool != Tool.laser ||
+        laserEnergy <= 0 ||
+        hazards.seized(Tool.laser)) {
       laserOn = false;
       cooldowns[Tool.laser.index] =
           maxCooldown(Tool.laser) * (1.15 - laserEnergy).clamp(.15, 1);
@@ -710,7 +719,7 @@ class Engine {
   }
 
   void _stepBall(double dt) {
-    if (tool != Tool.ball) {
+    if (tool != Tool.ball || hazards.seized(Tool.ball)) {
       ball = null;
       return;
     }
@@ -810,6 +819,7 @@ class Engine {
         if (down && tool == Tool.hammer) _swing();
         _stepLaser(dt);
         _stepBall(dt);
+        hazards.step(dt);
         if (!free) {
           final before = time.ceil();
           time -= dt;

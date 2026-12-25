@@ -31,10 +31,21 @@ Engine play(Stage s, int? goal, Map<Tool, int> levels, int seed) {
         for (var i = 0; i < g.grid.length; i++)
           if (g.grid[i] != null) i,
       ];
-      final ready = order.where((k) => g.cooldowns[k.index] <= 0);
+      final ready = order.where(
+        (k) => g.cooldowns[k.index] <= 0 && !g.hazards.seized(k),
+      );
       if (cells.isNotEmpty) {
         final i = cells[rng.nextInt(cells.length)];
         final big = t % 150 == 0 && ready.isNotEmpty;
+        // 망치질의 절반쯤은 수리 로봇을 노린다
+        final bots = g.hazards.bots;
+        if (!big && bots.isNotEmpty && rng.nextBool()) {
+          g
+            ..select(Tool.hammer)
+            ..pointerDown(bots.first.x, bots.first.y);
+          g.step(1 / 60);
+          continue;
+        }
         if (big || t % 150 > 50) {
           g
             ..select(big ? ready.first : Tool.hammer)
@@ -76,6 +87,8 @@ Stage withTime(Stage s, double time) => Stage(
   blocks: s.blocks,
   rooms: s.rooms,
   build: s.build,
+  bots: s.bots,
+  boss: s.boss,
 );
 
 void main() {

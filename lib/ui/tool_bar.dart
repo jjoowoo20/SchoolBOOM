@@ -160,7 +160,10 @@ class _CooldownPainter extends CustomPainter {
     if (h <= 0) return;
     canvas.drawRect(
       Rect.fromLTWH(0, size.height - h, size.width, h),
-      Paint()..color = const Color(0xB3080E0C),
+      Paint()
+        ..color = engine.hazards.seized(tool)
+            ? const Color(0xD9B3261A)
+            : const Color(0xB3080E0C),
     );
   }
 

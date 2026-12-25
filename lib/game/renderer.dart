@@ -250,7 +250,12 @@ class WorldRenderer {
       c.restore();
     }
     _paintHeap(c, g);
+    if (g.stage.boss != null) _paintFace(c, g);
     _paintParticles(c, g);
+    for (final b in g.hazards.bots) {
+      _paintBot(c, b);
+    }
+    if (g.hazards.shieldUp) _paintShield(c, g);
     if (g.phase == Phase.play) _paintTool(c, g);
     _paintTexts(c, g, v);
     c.restore();
@@ -494,6 +499,149 @@ class WorldRenderer {
         c.drawCircle(const Offset(16, 6), 8, pit);
         c.drawCircle(const Offset(-4, 20), 6, pit);
     }
+  }
+
+  /// 시계탑에 붙은 보스의 얼굴. 그 자리가 부서지면 사라진다.
+  void _paintFace(Canvas c, Engine g) {
+    final main = g.stage.blocks.firstWhere((b) => b.main);
+    final top = rows - main.floors * floorH, mid = main.x + main.w ~/ 2;
+    final hurt = g.goal == null ? 0.0 : g.percent / g.goal!;
+    bool there(int dx, int dy) => g.grid[(top + dy) * cols + mid + dx] != null;
+    final cx = (main.x + main.w / 2) * cell, y = (top + 5) * cell;
+    final white = _f(0xFFFFFDF4), black = _f(0xFF1B1420);
+    for (final side in [-1, 1]) {
+      if (!there(side * 3, 5)) continue;
+      final o = Offset(cx + side * 34, y);
+      c.drawCircle(o, 24, black);
+      c.drawCircle(o, 21, white);
+      final look = Offset(g.px, g.py) - o;
+      final d = max(1.0, look.distance);
+      c.drawCircle(o + look / d * 9, 9, _f(0xFFE0402B));
+      c.drawCircle(o + look / d * 10, 4.5, black);
+      // 화날수록 눈썹이 가파르다
+      c.drawLine(
+        o + Offset(side * 26, -24 - hurt * 10),
+        o + Offset(-side * 18, -16 + hurt * 8),
+        _s(0xFF1B1420, 9),
+      );
+    }
+    if (!there(0, 10)) return;
+    final open = 12 + (g.hazards.angry ? 12 : 0) + sin(g.clock * 5) * 3;
+    final mouth = Rect.fromCenter(
+      center: Offset(cx, y + 58),
+      width: 86,
+      height: open * 2,
+    );
+    c.drawRRect(
+      RRect.fromRectAndRadius(mouth, const Radius.circular(10)),
+      black,
+    );
+    final teeth = Path();
+    for (var i = 0; i < 6; i++) {
+      final x = mouth.left + 5 + i * 13;
+      teeth
+        ..addPolygon([
+          Offset(x, mouth.top + 1),
+          Offset(x + 11, mouth.top + 1),
+          Offset(x + 5.5, mouth.top + 11),
+        ], true)
+        ..addPolygon([
+          Offset(x, mouth.bottom - 1),
+          Offset(x + 11, mouth.bottom - 1),
+          Offset(x + 5.5, mouth.bottom - 11),
+        ], true);
+    }
+    c.drawPath(teeth, white);
+  }
+
+  void _paintBot(Canvas c, RepairBot b) {
+    if (b.welding) {
+      final glow = Paint()..color = const Color(0x667FE8FF);
+      c.drawCircle(Offset(b.workX, b.workY), _r(9, 16), glow);
+      c.drawLine(
+        Offset(b.x, b.y + 14),
+        Offset(b.workX, b.workY),
+        _s(0xFFB9F4FF, _r(1.5, 4)),
+      );
+    }
+    c.save();
+    c.translate(b.x, b.y);
+    c.scale(1.25);
+    final spin = 20 * cos(b.t * 40).abs() + 4;
+    c.drawLine(const Offset(0, -26), const Offset(0, -16), _s(0xFF46555F, 3));
+    c.drawLine(Offset(-spin, -27), Offset(spin, -27), _s(0xCCDDE6EB, 4));
+    c.drawLine(const Offset(-15, 4), const Offset(-24, 12), _s(0xFF6F8291, 5));
+    c.drawLine(const Offset(15, 4), const Offset(24, 12), _s(0xFF6F8291, 5));
+    c.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-17, -13, 34, 29),
+        const Radius.circular(9),
+      ),
+      _f(b.flash > 0 ? 0xFFFFFFFF : 0xFFDDE6EB),
+    );
+    // 안전모와 얼굴
+    c.drawArc(
+      const Rect.fromLTWH(-18, -24, 36, 26),
+      pi,
+      pi,
+      true,
+      _f(0xFFFFB52E),
+    );
+    c.drawRect(const Rect.fromLTWH(-21, -12, 42, 4), _f(0xFFE0922B));
+    c.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-12, -5, 24, 12),
+        const Radius.circular(5),
+      ),
+      _f(0xFF22313A),
+    );
+    c.drawCircle(const Offset(-5, 1), 3, _f(0xFF7FE8FF));
+    c.drawCircle(const Offset(5, 1), 3, _f(0xFF7FE8FF));
+    c.restore();
+    final life = b.hp / b.maxHp;
+    if (life < 1) {
+      c.drawRect(Rect.fromLTWH(b.x - 22, b.y - 48, 44, 5), _f(0x99000000));
+      c.drawRect(
+        Rect.fromLTWH(b.x - 22, b.y - 48, 44 * max(0, life), 5),
+        _f(0xFFFF7A63),
+      );
+    }
+  }
+
+  void _paintShield(Canvas c, Engine g) {
+    final h = g.hazards, dome = h.dome, left = h.shield / h.shieldMax;
+    c.save();
+    c.clipRect(Rect.fromLTRB(-2000, -3000, worldW + 2000, ground));
+    final oval = Rect.fromLTRB(dome.$1, dome.$2, dome.$3, dome.$4);
+    c.drawOval(
+      oval,
+      Paint()..color = Color.fromRGBO(120, 220, 255, .12 + h.shieldFlash * .3),
+    );
+    c.drawOval(
+      oval,
+      _s(0xFF9BE9FF, 3 + left * 4)
+        ..color = Color.fromRGBO(155, 233, 255, .45 + left * .5),
+    );
+    // 약해질수록 금이 는다
+    final crack = _s(0xCCFFFFFF, 2.5);
+    final n = ((1 - left) * 9).floor();
+    for (var i = 0; i < n; i++) {
+      final a = pi + pi * (i + .7) / 10;
+      final o = Offset(
+        oval.center.dx + cos(a) * oval.width / 2,
+        oval.center.dy + sin(a) * oval.height / 2,
+      );
+      final inward = (oval.center - o) / 9;
+      c.drawPath(
+        Path()
+          ..moveTo(o.dx, o.dy)
+          ..relativeLineTo(inward.dx + 9, inward.dy)
+          ..relativeLineTo(inward.dx - 16, inward.dy + 6)
+          ..relativeLineTo(inward.dx + 6, inward.dy),
+        crack,
+      );
+    }
+    c.restore();
   }
 
   void _paintFist(Canvas c, Fist e) {

@@ -556,15 +556,18 @@ class _Hud extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 3),
-                      Text(
-                        g.goal == null
-                            ? '파괴율 ${g.percent}%'
-                            : '파괴율 ${g.percent}% / 목표 ${g.goal}%',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          shadows: _shadow,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          g.goal == null
+                              ? '파괴율 ${g.percent}%'
+                              : '파괴율 ${g.percent}% / 목표 ${g.goal}%',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            shadows: _shadow,
+                          ),
                         ),
                       ),
                     ],
