@@ -1,12 +1,12 @@
 {
-    "name": "schoolboom",
-    "short_name": "schoolboom",
+    "name": "학교 부수기",
+    "short_name": "학교 부수기",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
+    "background_color": "#23483D",
+    "theme_color": "#23483D",
     "description": "학교 부수기 게임",
-    "orientation": "portrait-primary",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {
