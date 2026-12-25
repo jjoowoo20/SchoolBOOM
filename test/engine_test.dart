@@ -60,8 +60,10 @@ void main() {
         expect(alive(g) + g.dead, g.total);
       });
 
-      test('자동 플레이로 제한 시간 안에 깰 수 있지만 너무 쉽지는 않다', () {
-        final rng = Random(4), g = Engine(stage, seed: 4);
+      test('도구를 4레벨로 키우면 제한 시간 안에 다 부술 수 있다', () {
+        final rng = Random(4);
+        final levels = {for (final t in Tool.values) t: 4};
+        final g = Engine(stage, levels: levels, seed: 4);
         const order = [
           Tool.meteor,
           Tool.quake,
@@ -92,7 +94,7 @@ void main() {
           g.step(dt);
         }
         expect(g.percent, 100);
-        expect(g.time, inInclusiveRange(1, stage.time * .75));
+        expect(g.time, greaterThan(1));
         run(g, 3);
         expect(g.phase, Phase.result);
         expect(g.bonus, greaterThan(0));

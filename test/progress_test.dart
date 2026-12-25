@@ -1,7 +1,10 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:schoolboom/data/records.dart';
 import 'package:schoolboom/game/config.dart';
 import 'package:schoolboom/game/engine.dart';
+import 'package:schoolboom/game/story.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -71,5 +74,15 @@ void main() {
       final strong = Engine(stages.first, levels: {t: 5});
       expect(strong.maxCooldown(t), lessThan(t.cooldown));
     }
+  });
+
+  test('초반에는 코인을 조금씩만 준다', () {
+    // 1챕터를 통과해도 바로 새 도구를 살 수는 없다
+    final cheapest = Tool.values
+        .map((t) => t.unlockCost)
+        .where((c) => c > 0)
+        .reduce(min);
+    expect(coinsFor(30000) + chapterBonus(1), lessThan(cheapest));
+    expect(chapterBonus(50), greaterThan(chapterBonus(1) * 10));
   });
 }

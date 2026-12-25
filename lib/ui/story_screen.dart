@@ -101,7 +101,7 @@ class _StoryScreenState extends State<StoryScreen> {
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, box) {
-                      final perRow = box.maxWidth > 640 ? 4 : 2;
+                      final perRow = box.maxWidth > 720 ? chaptersPerBuild : 2;
                       return ListView(
                         padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
                         children: [

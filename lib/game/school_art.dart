@@ -105,6 +105,20 @@ void _texture(Canvas c, Build build, Block b, int top, Random rng) {
           }
         }
       }
+    case Build.stone: // 크기가 제각각인 돌
+      for (var y = y0; y < ground; y += 18) {
+        for (var x = x0 - rng.nextDouble() * 20; x < x1;) {
+          final w = 18 + rng.nextDouble() * 22;
+          c.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromLTWH(x + 1, y + 1, w - 2, 16),
+              const Radius.circular(5),
+            ),
+            _fill(Color.fromRGBO(0, 0, 0, .04 + rng.nextDouble() * .12)),
+          );
+          x += w;
+        }
+      }
     case Build.concrete: // 거푸집 이음매와 구멍
       line.color = const Color(0x24000000);
       for (var y = y0; y < ground; y += 36) {
@@ -114,6 +128,16 @@ void _texture(Canvas c, Build build, Block b, int top, Random rng) {
           c.drawCircle(Offset(x + 8, y + 8), 1.7, _fill(line.color));
           c.drawCircle(Offset(x + 40, y + 28), 1.7, _fill(line.color));
         }
+      }
+    case Build.rebar: // 콘크리트 위로 비치는 철근 그물
+      line
+        ..color = const Color(0x598A4B32)
+        ..strokeWidth = 2;
+      for (var y = y0 + 9; y < ground; y += 18) {
+        c.drawLine(Offset(x0, y), Offset(x1, y), line);
+      }
+      for (var x = x0 + 9; x < x1; x += 18) {
+        c.drawLine(Offset(x, y0), Offset(x, ground), line);
       }
     case Build.steel: // 엇갈린 철골과 볼트
       line
@@ -125,6 +149,60 @@ void _texture(Canvas c, Build build, Block b, int top, Random rng) {
           c.drawLine(Offset(x + 72, y), Offset(x, y + 72), line);
           c.drawCircle(Offset(x, y), 5, _fill(const Color(0x801B2730)));
         }
+      }
+    case Build.titanium: // 비스듬한 광택 판
+      for (var x = x0 - (ground - y0); x < x1; x += 34) {
+        c.drawPath(
+          Path()..addPolygon([
+            Offset(x, ground),
+            Offset(x + ground - y0, y0),
+            Offset(x + ground - y0 + 12, y0),
+            Offset(x + 12, ground),
+          ], true),
+          _fill(const Color(0x2EFFFFFF)),
+        );
+      }
+      line.color = const Color(0x4D3A3260);
+      for (var y = y0; y < ground; y += 36) {
+        c.drawLine(Offset(x0, y), Offset(x1, y), line);
+      }
+    case Build.diamond: // 반짝이는 마름모
+      for (var r = 0; y0 + r * 14 < ground + 14; r++) {
+        for (var x = x0 + (r.isOdd ? 14.0 : 0); x < x1 + 14; x += 28) {
+          final o = Offset(x, y0 + r * 14);
+          final shine = rng.nextDouble();
+          c.drawPath(
+            Path()..addPolygon([
+              o + const Offset(0, -14),
+              o + const Offset(14, 0),
+              o + const Offset(0, 14),
+              o + const Offset(-14, 0),
+            ], true),
+            _fill(Color.fromRGBO(255, 255, 255, shine * .38)),
+          );
+        }
+      }
+    case Build.dark: // 붉게 갈라진 틈과 별빛
+      line
+        ..color = const Color(0x8CE0468F)
+        ..strokeWidth = 1.6;
+      for (var x = x0 + 12; x < x1; x += 40) {
+        var o = Offset(x + rng.nextDouble() * 16, y0);
+        while (o.dy < ground) {
+          final next = o + Offset(rng.nextDouble() * 22 - 11, 14);
+          c.drawLine(o, next, line);
+          o = next;
+        }
+      }
+      for (var i = 0; i < b.w * b.floors ~/ 2; i++) {
+        c.drawCircle(
+          Offset(
+            x0 + rng.nextDouble() * (x1 - x0),
+            y0 + rng.nextDouble() * (ground - y0),
+          ),
+          1.3,
+          _fill(const Color(0xB3E9D8FF)),
+        );
       }
     case Build.alloy: // 빛나는 육각 판
       line.color = const Color(0x5980F0FF);

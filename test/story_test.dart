@@ -6,19 +6,19 @@ import 'package:schoolboom/game/level.dart';
 import 'package:schoolboom/game/story.dart';
 
 void main() {
-  test('챕터는 20개이고 소재는 네 챕터마다 단단해진다', () {
-    expect(chapters.length, 20);
+  test('챕터는 50개이고 소재는 다섯 챕터마다 단단해진다', () {
+    expect(chapters.length, 50);
     for (final (i, c) in chapters.indexed) {
       expect(c.number, i + 1);
-      expect(c.stage.build, Build.values[i ~/ 4]);
-      if (i >= 4) {
-        expect(c.stage.tough, greaterThan(chapters[i - 4].stage.tough));
+      expect(c.stage.build, Build.values[i ~/ chaptersPerBuild]);
+      if (i > 0) {
+        expect(c.stage.tough, greaterThan(chapters[i - 1].stage.tough));
       }
     }
   });
 
   test('학교 이름은 모두 다르다', () {
-    expect(chapters.map((c) => c.stage.name).toSet().length, 20);
+    expect(chapters.map((c) => c.stage.name).toSet().length, 50);
   });
 
   test('모든 챕터의 학교가 가만히 두면 서 있다', () {

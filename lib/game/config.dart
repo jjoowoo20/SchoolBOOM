@@ -36,9 +36,14 @@ enum SkyTheme { day, dusk, night }
 enum Build {
   wood('나무', 1.2),
   brick('벽돌', 1.9),
+  stone('돌', 2.4),
   concrete('콘크리트', 2.9),
+  rebar('철근 콘크리트', 3.5),
   steel('철골', 4.2),
-  alloy('특수 합금', 5.2);
+  titanium('티타늄', 4.7),
+  alloy('특수 합금', 5.2),
+  diamond('다이아몬드', 6),
+  dark('암흑물질', 7);
 
   const Build(this.label, this.tough);
   final String label;
@@ -97,7 +102,7 @@ const stages = [
     name: '와르르초등학교',
     desc: '알록달록 5층',
     time: 50,
-    tough: 2.4,
+    tough: 4.4,
     theme: SkyTheme.day,
     blocks: [
       Block(27, 17, 5, 0xFFF3C65F, 0xFFE07A4A),
@@ -114,7 +119,7 @@ const stages = [
     name: '우지끈중학교',
     desc: '6층에 체육관까지',
     time: 65,
-    tough: 3.2,
+    tough: 7,
     theme: SkyTheme.dusk,
     blocks: [
       Block(14, 25, 6, 0xFFC9694C, 0xFFF0E2C8),
@@ -133,7 +138,7 @@ const stages = [
     name: '폭삭고등학교',
     desc: '8층짜리 대형 학교',
     time: 80,
-    tough: 4,
+    tough: 11,
     theme: SkyTheme.night,
     blocks: [
       Block(8, 33, 8, 0xFFD9D3C4, 0xFF5F7F9C),
@@ -160,9 +165,9 @@ double reachAt(int level) => 1 + .06 * (level - 1);
 double cooldownAt(int level) => 1 - .08 * (level - 1);
 
 /// 한 판이 끝나고 받는 코인.
-/// 직접 만든 학교는 쉽게도 만들 수 있어서 절반만 준다.
+/// 도구를 천천히 모으도록 짜게 준다. 직접 만든 학교는 쉽게도 만들 수 있어서 절반이다.
 int coinsFor(int score, {bool reduced = false}) =>
-    score ~/ (reduced ? 200 : 100);
+    score ~/ (reduced ? 800 : 400);
 
 enum Tool {
   hammer('망치', 0, 28, '누르고 있으면 계속 내려쳐요', 0, 150),
