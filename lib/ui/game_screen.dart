@@ -290,11 +290,9 @@ class _GameScreenState extends State<GameScreen>
       _toggleMute();
       return KeyEventResult.handled;
     }
-    final n = int.tryParse(e.character ?? '');
-    if (n == null || n < 1 || n > Tool.values.length) {
-      return KeyEventResult.ignored;
-    }
-    _select(Tool.values[n - 1]);
+    final n = '1234567890-='.indexOf(e.character ?? ' ');
+    if (n < 0 || n >= Tool.values.length) return KeyEventResult.ignored;
+    _select(Tool.values[n]);
     return KeyEventResult.handled;
   }
 

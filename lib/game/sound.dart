@@ -20,6 +20,7 @@ class SoundBoard {
     Sfx.laser: (130, 2),
     Sfx.whoosh: (130, 2),
     Sfx.meow: (300, 1),
+    Sfx.roar: (600, 1),
     Sfx.bell: (1000, 1),
     Sfx.click: (50, 1),
   };

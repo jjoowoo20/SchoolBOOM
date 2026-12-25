@@ -628,6 +628,21 @@ class Engine {
       case Tool.meteor:
         entities.add(Meteor(x + 620, y - 860, x, y));
         sound(Sfx.whoosh);
+      case Tool.fist:
+        // 먼 쪽에서 날아와야 뚫고 지나가는 맛이 있다
+        entities.add(Fist(x, min(y, ground - 40), x < worldW / 2 ? -1 : 1));
+        sound(Sfx.whoosh);
+      case Tool.dino:
+        final dir = x < worldW / 2 ? 1 : -1;
+        final edge = dir > 0
+            ? stage.left * cell - 130
+            : stage.right * cell + 130;
+        entities.add(Dino(edge, dir));
+        sound(Sfx.roar);
+        addText('크아앙!', edge + dir * 150, ground - 260, 54, 0xFFA6FF7D);
+      case Tool.hole:
+        entities.add(BlackHole(x, min(y, ground - 30)));
+        sound(Sfx.whoosh);
       case Tool.hammer || Tool.ball || Tool.laser:
         break;
     }

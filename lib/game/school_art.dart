@@ -360,7 +360,7 @@ void _paintSchool(Canvas c, School s) {
     );
     _label(
       c,
-      st.name,
+      st.sign,
       Offset(cx, (rows - 6) * cell + 11.5),
       display(17, Colors.white),
       b.w * cell - 12,

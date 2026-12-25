@@ -13,8 +13,11 @@ Engine play(Stage s, int? goal, Map<Tool, int> levels, int seed) {
   final rng = Random(seed);
   final g = Engine(s, seed: seed, levels: levels, goal: goal)..detail = .25;
   final order = [
+    Tool.hole,
     Tool.meteor,
+    Tool.dino,
     Tool.quake,
+    Tool.fist,
     Tool.tornado,
     Tool.laser,
     Tool.paw,

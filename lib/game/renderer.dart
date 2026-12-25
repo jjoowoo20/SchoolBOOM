@@ -441,6 +441,12 @@ class WorldRenderer {
         c.drawRect(const Rect.fromLTWH(-17, 1, 34, 4), _f(0x26000000));
       case Paw():
         _paintPaw(c, e);
+      case Fist():
+        _paintFist(c, e);
+      case Dino():
+        _paintDino(c, e);
+      case BlackHole():
+        _paintHole(c, e);
       case Tornado():
         for (var i = 0; i < 26; i++) {
           final h = i / 25,
@@ -488,6 +494,159 @@ class WorldRenderer {
         c.drawCircle(const Offset(16, 6), 8, pit);
         c.drawCircle(const Offset(-4, 20), 6, pit);
     }
+  }
+
+  void _paintFist(Canvas c, Fist e) {
+    c.translate(e.x, e.y);
+    c.scale(e.dir.toDouble(), 1); // 오른쪽을 보고 그린 뒤 뒤집는다
+    final arm = _f(0xFF6F8291), joint = _f(0xFF46555F);
+    c.drawRect(const Rect.fromLTWH(-1500, -24, 1450, 48), arm);
+    for (var i = 1; i < 18; i++) {
+      c.drawRect(Rect.fromLTWH(-50 - i * 80, -30, 16, 60), joint);
+    }
+    if (!e.landed) {
+      final flame = Path()
+        ..addPolygon([
+          const Offset(-60, -34),
+          Offset(-60 - _r(50, 90), -48),
+          const Offset(-60, -20),
+          Offset(-60 - _r(50, 90), 48),
+          const Offset(-60, 34),
+        ], true);
+      c.drawPath(flame, _f(0xFFFF9D2E));
+    }
+    RRect box(double l, double t, double w, double h, double r) =>
+        RRect.fromRectAndRadius(Rect.fromLTWH(l, t, w, h), Radius.circular(r));
+    c.drawRRect(box(-66, -40, 34, 80, 8), _f(0xFFE0402B)); // 손목
+    c.drawRRect(box(-38, -46, 74, 92, 14), _f(0xFFB9C6CF));
+    for (var i = 0; i < 4; i++) {
+      c.drawRRect(box(22, -46 + i * 23, 34, 21, 8), _f(0xFFDDE6EB));
+    }
+    c.drawRRect(box(-18, 20, 52, 22, 10), _f(0xFF93A5B1)); // 엄지
+    c.drawCircle(const Offset(-8, -14), 11, _f(0xFFFFD84D));
+  }
+
+  void _paintDino(Canvas c, Dino e) {
+    c.translate(e.x, ground);
+    c.scale(e.dir.toDouble(), 1);
+    final phase = e.t / Dino.stride * pi, bob = sin(phase * 2) * 5;
+    final skin = _f(0xFF5FA653), dark = _f(0xFF47833E);
+    final belly = _f(0xFFD5E8A8);
+    void leg(double x, double swing, Paint p) {
+      final lift = max(0.0, swing) * 22;
+      c.drawPath(
+        Path()..addPolygon([
+          Offset(x - 22, -92 + bob),
+          Offset(x + 24, -92 + bob),
+          Offset(x + 16 + swing * 24, -8 - lift),
+          Offset(x + 40 + swing * 24, -lift),
+          Offset(x - 12 + swing * 24, -lift),
+        ], true),
+        p,
+      );
+    }
+
+    leg(14, sin(phase + pi), dark);
+    // 꼬리
+    c.drawPath(
+      Path()
+        ..moveTo(-20, -140 + bob)
+        ..quadraticBezierTo(-110, -120 + bob, -170, -70 + sin(phase) * 18)
+        ..quadraticBezierTo(-100, -66 + bob, -14, -74 + bob)
+        ..close(),
+      skin,
+    );
+    c.drawOval(Rect.fromLTWH(-48, -162 + bob, 112, 100), skin);
+    c.drawOval(Rect.fromLTWH(-6, -140 + bob, 62, 74), belly);
+    // 목과 머리
+    c.drawPath(
+      Path()..addPolygon([
+        Offset(10, -150 + bob),
+        Offset(48, -206 + bob),
+        Offset(82, -196 + bob),
+        Offset(60, -110 + bob),
+      ], true),
+      skin,
+    );
+    final bite = (1 + sin(e.t * 16)) * .16;
+    c.save();
+    c.translate(56, -196 + bob);
+    c.save();
+    c.rotate(bite);
+    c.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-6, 4, 76, 18),
+        const Radius.circular(8),
+      ),
+      dark,
+    );
+    c.restore();
+    c.rotate(-bite * .6);
+    c.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-20, -34, 100, 40),
+        const Radius.circular(15),
+      ),
+      skin,
+    );
+    final teeth = Path();
+    for (var i = 0; i < 5; i++) {
+      final x = 24.0 + i * 11;
+      teeth.addPolygon([
+        Offset(x, 5),
+        Offset(x + 9, 5),
+        Offset(x + 4.5, 14),
+      ], true);
+    }
+    c.drawPath(teeth, _f(0xFFFFFDF4));
+    c.drawCircle(const Offset(18, -18), 8, _f(0xFFFFFDF4));
+    c.drawCircle(const Offset(21, -18), 4, _f(0xFF2B2A28));
+    c.restore();
+    // 짧은 팔과 등지느러미
+    c.drawLine(
+      Offset(48, -122 + bob),
+      Offset(72, -112 + bob + sin(e.t * 12) * 5),
+      _s(0xFF47833E, 10),
+    );
+    final spikes = Path();
+    for (var i = 0; i < 5; i++) {
+      final x = -44.0 + i * 18, y = -146 - sin(i / 4 * pi) * 16 + bob;
+      spikes.addPolygon([
+        Offset(x, y + 6),
+        Offset(x + 9, y - 14),
+        Offset(x + 18, y + 4),
+      ], true);
+    }
+    c.drawPath(spikes, _f(0xFFFF9D2E));
+    leg(-12, sin(phase), skin);
+  }
+
+  void _paintHole(Canvas c, BlackHole e) {
+    c.translate(e.x, e.y);
+    c.scale(e.size);
+    c.drawCircle(
+      Offset.zero,
+      120,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          Offset.zero,
+          120,
+          const [Color(0xCC1A0B2E), Color(0x99703BC0), Color(0x00703BC0)],
+          const [.25, .6, 1],
+        ),
+    );
+    for (var i = 0; i < 9; i++) {
+      final r = 40.0 + i * 8;
+      c.drawArc(
+        Rect.fromCircle(center: Offset.zero, radius: r),
+        -e.t * (9 - i * .6) + i * 1.3,
+        1.7,
+        false,
+        _s(i.isOdd ? 0xCCE3C2FF : 0xCCB86BFF, 4.5 - i * .35),
+      );
+    }
+    c.drawCircle(Offset.zero, 34, _f(0xFF07030F));
+    c.drawCircle(Offset.zero, 35, _s(0xFFF4E4FF, 3));
   }
 
   void _paintPaw(Canvas c, Paw e) {

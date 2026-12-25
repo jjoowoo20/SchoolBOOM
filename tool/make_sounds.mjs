@@ -41,3 +41,4 @@ b = sfx(.36); noise(b, { f0: 400, f1: 3000, dur: .34, vol: 1 }); save('whoosh', 
 b = sfx(.6); tone(b, { f0: 520, f1: 900, dur: .2, vol: .7, tri: true }); tone(b, { f0: 900, f1: 430, dur: .42, vol: 1, at: .13, tri: true }); save('meow', b, .5);
 b = sfx(2.3); [659, 523, 587, 392].forEach((f, i) => { tone(b, { f0: f, dur: 1.1, vol: 1, at: i * .38 }); tone(b, { f0: f * 2, dur: .6, vol: .25, at: i * .38 }); }); save('bell', b, .5);
 b = sfx(.07); tone(b, { f0: 620, f1: 500, dur: .06, vol: 1, tri: true }); save('click', b, .35);
+b = sfx(1.1); for (const [k, v] of [[1, 1], [1.5, .6], [2.02, .5]]) tone(b, { f0: 150 * k, f1: 62 * k, dur: 1, vol: v, tri: true }); noise(b, { f0: 900, f1: 180, dur: 1, vol: 2.2 }); save('roar', b, .7);

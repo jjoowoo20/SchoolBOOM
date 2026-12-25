@@ -23,8 +23,8 @@ class ToolShelf extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final perRow = size.width < 620 ? 5 : Tool.values.length;
-    final height = size.height < 480 ? 50.0 : (perRow == 5 ? 60.0 : 74.0);
+    final perRow = size.width < 620 ? 6 : Tool.values.length;
+    final height = size.height < 480 ? 50.0 : (perRow == 6 ? 60.0 : 74.0);
     Widget button(Tool t) => Expanded(
       child: _ToolButton(
         tool: t,
@@ -46,7 +46,7 @@ class ToolShelf extends StatelessWidget {
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 860),
+            constraints: const BoxConstraints(maxWidth: 1080),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               spacing: 6,
@@ -272,6 +272,45 @@ class _IconPainter extends CustomPainter {
           ], false),
           s(0xFFF0583F, 3.2),
         );
+      case Tool.fist:
+        box(1, 11, 9, 11, 0xFF6F8291);
+        box(9, 8, 4, 17, 0xFFE0402B);
+        box(12, 6, 12, 21, 0xFFB9C6CF);
+        for (var i = 0; i < 4; i++) {
+          box(21, 6 + i * 5.3, 9, 4.6, 0xFFDDE6EB);
+        }
+        dot(17, 13, 2.6, 0xFFFFD84D);
+      case Tool.dino:
+        poly(const [Offset(1, 20), Offset(12, 13), Offset(12, 22)], 0xFF6DB85F);
+        canvas.drawOval(const Rect.fromLTWH(7, 12, 15, 12), f(0xFF6DB85F));
+        poly(const [
+          Offset(15, 14),
+          Offset(18, 5),
+          Offset(23, 7),
+          Offset(21, 18),
+        ], 0xFF6DB85F);
+        box(16, 3, 14, 7, 0xFF6DB85F);
+        box(18, 10.5, 10, 2.5, 0xFF47833E);
+        box(9, 22, 4, 8, 0xFF47833E);
+        box(16, 22, 4, 8, 0xFF6DB85F);
+        dot(21, 6, 1.6, 0xFFFFFDF4);
+      case Tool.hole:
+        dot(16, 16, 14, 0xFF703BC0);
+        canvas.drawArc(
+          const Rect.fromLTWH(5, 5, 22, 22),
+          0,
+          2.4,
+          false,
+          s(0xFFE3C2FF, 2.4),
+        );
+        canvas.drawArc(
+          const Rect.fromLTWH(5, 5, 22, 22),
+          pi,
+          2.4,
+          false,
+          s(0xFFE3C2FF, 2.4),
+        );
+        dot(16, 16, 7, 0xFF0B0516);
       case Tool.meteor:
         poly(const [Offset(30, 2), Offset(12, 12), Offset(20, 20)], 0xFFFF9D2E);
         poly(const [Offset(26, 2), Offset(9, 14), Offset(15, 19)], 0xFFFFD84D);

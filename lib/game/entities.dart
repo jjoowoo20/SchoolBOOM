@@ -43,7 +43,12 @@ class Bomb extends Entity {
       vy = 0;
     }
     if (fuse > 0) return true;
-    g.explode(x, y, 88 * g.reach(Tool.bomb), 11 * g.power(Tool.bomb));
+    g.explode(
+      x,
+      y,
+      88 * g.reach(Tool.bomb),
+      max(11, 1.3 * g.stage.tough) * g.power(Tool.bomb),
+    );
     return false;
   }
 }
@@ -67,7 +72,13 @@ class Chalk extends Entity {
       g.dusts.add(Dust(x, y, 7, 0, 0, .7, .45));
     }
     if (d >= 20 && t <= 3) return true;
-    g.explode(x, y, 36 * g.reach(Tool.chalk), 7 * g.power(Tool.chalk), color);
+    g.explode(
+      x,
+      y,
+      36 * g.reach(Tool.chalk),
+      1.7 * g.stage.tough * g.power(Tool.chalk),
+      color,
+    );
     return false;
   }
 }
@@ -217,5 +228,132 @@ class Meteor extends Entity {
       );
     }
     return true;
+  }
+}
+
+/// 옆에서 날아와 누른 곳까지 뚫고 가는 로봇 주먹.
+class Fist extends Entity {
+  Fist(this.tx, this.y, this.dir) : x = dir > 0 ? -160 : worldW + 160;
+  final double tx, y;
+  final int dir; // 1이면 왼쪽에서 오른쪽으로
+  double x, t = 0;
+  bool landed = false;
+
+  @override
+  bool step(Engine g, double dt) {
+    t += dt;
+    final power = g.power(Tool.fist), reach = g.reach(Tool.fist);
+    if (landed) {
+      if (t > .25) x -= dir * 1300 * dt;
+      return x > -400 && x < worldW + 400;
+    }
+    final left = (tx - x) * dir, move = min(left, 1500 * dt);
+    x += dir * move;
+    g.blast(x, y, 52 * reach, 7 * power, push: 200, bx: dir * 320);
+    g.addShake(3);
+    if (left - move <= 0) {
+      landed = true;
+      t = 0;
+      g.blast(x, y, 92 * reach, 17 * power, push: 380, bx: dir * 200);
+      g.addShake(15);
+      g.sound(Sfx.bigBoom, .9);
+      g.addText('로켓 펀치!', x, y - 80, 52, 0xFFFFD84D);
+      for (var i = 0; i < 6; i++) {
+        g.addDust(x + g.rnd(-60, 60), y + g.rnd(-60, 60), g.rnd(24, 46));
+      }
+    }
+    return true;
+  }
+}
+
+/// 학교를 가로질러 걸어가며 발과 머리로 부수는 공룡.
+class Dino extends Entity {
+  Dino(this.x, this.dir);
+  final int dir;
+  double x, t = 0, _tick = 0;
+  int steps = 0;
+  static const double stride = .4; // 한 걸음에 걸리는 시간
+
+  @override
+  bool step(Engine g, double dt) {
+    t += dt;
+    _tick += dt;
+    x += dir * 185 * dt;
+    final power = g.power(Tool.dino), reach = g.reach(Tool.dino);
+    final hard = min(4, g.stage.tough);
+    while (_tick > .1) {
+      _tick -= .1;
+      // 몸통과 물어뜯는 머리
+      g.blast(
+        x + dir * 40,
+        ground - 80,
+        46 * reach,
+        hard * power,
+        push: 120,
+        bx: dir * 160,
+      );
+      g.blast(
+        x + dir * 95,
+        ground - 175 + sin(t * 8) * 14,
+        38 * reach,
+        1.15 * hard * power,
+        push: 160,
+        bx: dir * 120,
+        by: -120,
+      );
+    }
+    if (t ~/ stride > steps) {
+      steps++;
+      g.blast(
+        x + dir * 25,
+        ground - 16,
+        62 * reach,
+        2.5 * hard * power,
+        push: 260,
+        by: -120,
+      );
+      g.addShake(8);
+      g.sound(Sfx.boom, .8);
+      g.addDust(x + dir * 20, ground, g.rnd(26, 44));
+    }
+    return x > g.stage.left * cell - 220 && x < g.stage.right * cell + 220;
+  }
+}
+
+/// 주변을 빨아들이다가 터지는 블랙홀.
+class BlackHole extends Entity {
+  BlackHole(this.x, this.y);
+  final double x, y;
+  double t = 0, _tick = 0;
+  static const double life = 2.4;
+
+  double get size => min(1, t * 1.6) * (1 + sin(t * 14) * .04);
+
+  @override
+  bool step(Engine g, double dt) {
+    t += dt;
+    _tick += dt;
+    final power = g.power(Tool.hole), reach = g.reach(Tool.hole);
+    final hard = min(4, g.stage.tough);
+    while (_tick > .1) {
+      _tick -= .1;
+      g.blast(x, y, 100 * reach * size, 1.35 * hard * power, push: -900);
+    }
+    for (final p in g.parts) {
+      final dx = x - p.x, dy = y - p.y, d = sqrt(dx * dx + dy * dy) + 1;
+      if (d > 330) continue;
+      // 안쪽으로 당기면서 소용돌이치게 돌린다
+      p.vx += (dx / d * 2600 - dy / d * 900) * dt;
+      p.vy += (dy / d * 2600 + dx / d * 900) * dt;
+      if (d < 26) p.life = 0;
+    }
+    g.addShake(3);
+    g.sound(Sfx.rumble, .8);
+    if (t < life) return true;
+    g.explode(x, y, 140 * reach, 4.5 * hard * power, 0xFFB86BFF);
+    g.flash = max(g.flash, .5);
+    g.slow = max(g.slow, .3);
+    g.addText('콰직!', x, y - 80, 60, 0xFFE3C2FF);
+    return false;
   }
 }

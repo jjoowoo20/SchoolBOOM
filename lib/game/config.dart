@@ -81,8 +81,10 @@ class Stage {
     required this.blocks,
     required this.rooms,
     this.build = Build.brick,
-  });
+    String? sign,
+  }) : sign = sign ?? name;
   final String name, desc;
+  final String sign; // 건물 간판에 쓰는 이름
   final double time; // 제한 시간(초)
   final double tough; // 내구도 배율
   final SkyTheme theme;
@@ -99,7 +101,8 @@ class Stage {
 
 const stages = [
   Stage(
-    name: '와르르초등학교',
+    name: '쉬움',
+    sign: '쉬운학교',
     desc: '알록달록 5층',
     time: 50,
     tough: 4.4,
@@ -116,10 +119,11 @@ const stages = [
     ],
   ),
   Stage(
-    name: '우지끈중학교',
+    name: '보통',
+    sign: '보통학교',
     desc: '6층에 체육관까지',
     time: 65,
-    tough: 7,
+    tough: 8.5,
     theme: SkyTheme.dusk,
     blocks: [
       Block(14, 25, 6, 0xFFC9694C, 0xFFF0E2C8),
@@ -135,10 +139,11 @@ const stages = [
     ],
   ),
   Stage(
-    name: '폭삭고등학교',
+    name: '어려움',
+    sign: '어려운학교',
     desc: '8층짜리 대형 학교',
     time: 80,
-    tough: 11,
+    tough: 15,
     theme: SkyTheme.night,
     blocks: [
       Block(8, 33, 8, 0xFFD9D3C4, 0xFF5F7F9C),
@@ -178,7 +183,10 @@ enum Tool {
   paw('냥펀치', 6, 92, '하늘에서 거대한 고양이 발이 내려와요', 800, 300),
   tornado('회오리', 11, 40, '누른 곳에서 시작해 학교를 훑고 지나가요', 2200, 450),
   quake('지진', 13, 0, '아무 데나 누르면 1층부터 금이 가요', 3000, 500),
-  meteor('운석', 15, 158, '제일 센 한 방. 떨어질 곳을 누르세요', 4500, 700);
+  meteor('운석', 15, 158, '하늘에서 떨어지는 큰 폭발. 떨어질 곳을 누르세요', 4500, 700),
+  fist('로봇 주먹', 9, 80, '누른 곳까지 건물을 뚫고 날아가요', 2600, 450),
+  dino('공룡', 17, 0, '누른 쪽에서 나타나 학교를 밟고 지나가요', 7500, 900),
+  hole('블랙홀', 19, 105, '주변을 빨아들였다가 크게 터져요', 5500, 750);
 
   const Tool(
     this.label,
@@ -210,6 +218,7 @@ enum Sfx {
   laser,
   whoosh,
   meow,
+  roar,
   bell,
   click,
 }
