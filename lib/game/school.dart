@@ -13,6 +13,7 @@ class Cell {
   bool cracked = false;
   bool repaired = false; // 수리 로봇이 고친 칸. 다시 부숴도 점수는 없다
   int room = -1;
+  int block = 0; // 몇 번째 건물의 칸인지
   int x = 0, y = 0; // 덩어리로 떨어질 때 떼어진 자리
 }
 
@@ -48,12 +49,14 @@ class School {
     final rng = Random(st.name.length * 31 + st.left); // 학교마다 늘 같은 모습
     final night = st.theme == SkyTheme.night;
 
+    var block = 0;
     void put(int x, int y, Mat m, int color) {
       if (x < 0 || y < 0 || x >= cols || y >= rows) return;
-      grid[y * cols + x] = Cell(m, color, x, y, st.tough);
+      grid[y * cols + x] = Cell(m, color, x, y, st.tough)..block = block;
     }
 
     for (final (bi, b) in st.blocks.indexed) {
+      block = bi;
       final top = rows - b.floors * floorH;
       for (var y = top; y < rows; y++) {
         for (var x = b.x; x < b.x + b.w; x++) {

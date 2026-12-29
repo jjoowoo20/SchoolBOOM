@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../game/challenge.dart';
 import '../game/config.dart';
 import '../game/custom_school.dart';
 import '../game/level.dart';
@@ -7,6 +8,7 @@ import '../game/school_art.dart';
 import '../game/story.dart';
 import '../main.dart';
 import 'builder_screen.dart';
+import 'challenge_screen.dart';
 import 'game_screen.dart';
 import 'shop_screen.dart';
 import 'story_screen.dart';
@@ -98,6 +100,37 @@ class _TitleScreenState extends State<TitleScreen> {
     );
   }
 
+  Future<void> _openChallenges() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChallengeScreen(assets: widget.assets),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  Widget _challengeButton() => FilledButton(
+    key: const ValueKey('challenge'),
+    onPressed: _openChallenges,
+    style: FilledButton.styleFrom(
+      backgroundColor: Palette.red,
+      foregroundColor: Colors.white,
+      minimumSize: const Size(double.infinity, 66),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('챌린지 모드', style: display(24, Colors.white)),
+        const SizedBox(height: 2),
+        Text(
+          '${widget.assets.records.challengesDone} / ${challenges.length} 통과',
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ],
+    ),
+  );
+
   Widget _wallet() {
     final records = widget.assets.records;
     final canBuy = Tool.values.any(records.canBuy);
@@ -148,6 +181,8 @@ class _TitleScreenState extends State<TitleScreen> {
                       ),
                       const SizedBox(height: 20),
                       _storyButton(),
+                      const SizedBox(height: 10),
+                      _challengeButton(),
                       const SizedBox(height: 20),
                       Text('자유롭게 부수기', style: display(24)),
                       const SizedBox(height: 10),

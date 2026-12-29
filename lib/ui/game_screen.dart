@@ -102,8 +102,9 @@ class _GameScreenState extends State<GameScreen>
     _g = Engine(
       _art.stage,
       free: widget.free,
-      goal: _level.chapter?.goal,
-      levels: widget.assets.records.levels,
+      goal: _level.goal,
+      trial: _level.challenge?.trial,
+      levels: _level.challenge?.levels ?? widget.assets.records.levels,
       onSound: widget.assets.sound.play,
     );
     _g.detail = _detail;
@@ -119,7 +120,7 @@ class _GameScreenState extends State<GameScreen>
   Future<void> _nextStage() async {
     if (_loading) return;
     _loading = true;
-    final next = _level.next!, art = await SchoolArt.paint(next.stage);
+    final next = _level.next!(), art = await SchoolArt.paint(next.stage);
     _loading = false;
     if (!mounted) return art.dispose();
     final oldArt = _art, oldRenderer = _renderer;
@@ -161,8 +162,17 @@ class _GameScreenState extends State<GameScreen>
               widget.assets.records.submit(_level.recordId, g.finalScore);
           _coins = widget.free
               ? 0
-              : coinsFor(g.finalScore, reduced: _level.custom);
-          final chapter = _level.chapter;
+              : coinsFor(
+                  g.finalScore,
+                  reduced: _level.custom || _level.challenge != null,
+                );
+          final chapter = _level.chapter, challenge = _level.challenge;
+          if (challenge != null && g.passed) {
+            _coins += widget.assets.records.clearChallenge(
+              challenge.number,
+              g.stars,
+            );
+          }
           if (chapter != null && g.passed) {
             _coins += widget.assets.records.clearChapter(
               chapter.number,
@@ -177,7 +187,12 @@ class _GameScreenState extends State<GameScreen>
     // 점수판과 도구함은 초당 20번만 살펴보고, 바뀌었을 때만 다시 그린다
     if (++_ticks % 3 != 0) return;
     final g = _g;
-    _hud.value = (g.score, g.streak, g.time.ceil(), g.percent);
+    _hud.value = (
+      g.score,
+      g.streak,
+      g.time.ceil(),
+      Object.hash(g.percent, g.usesLeft, g.guardPercent, g.hazards.kills),
+    );
     var state = 0.0;
     for (final t in Tool.values) {
       state = state * 1.7 + g.cooldownRatio(t);
@@ -290,7 +305,7 @@ class _GameScreenState extends State<GameScreen>
       _toggleMute();
       return KeyEventResult.handled;
     }
-    final n = '1234567890-='.indexOf(e.character ?? ' ');
+    final n = '1234567890-=qwe'.indexOf(e.character ?? ' ');
     if (n < 0 || n >= Tool.values.length) return KeyEventResult.ignored;
     _select(Tool.values[n]);
     return KeyEventResult.handled;
@@ -336,7 +351,7 @@ class _GameScreenState extends State<GameScreen>
                   level: _level,
                   onNext:
                       _level.next != null &&
-                          (_level.chapter == null || _g.passed)
+                          (_level.mission == null || _g.passed)
                       ? _nextStage
                       : null,
                 ),
@@ -351,7 +366,11 @@ class _GameScreenState extends State<GameScreen>
     builder: (context, box) {
       final media = MediaQuery.of(context);
       if (_view?.size != box.biggest) {
-        _view = Viewport(box.biggest, _art.stage, media.padding.top);
+        _view = Viewport(
+          box.biggest,
+          _art.stage,
+          media.padding.top + (_g.trial == null ? 0 : 26),
+        );
       }
       return Stack(
         fit: StackFit.expand,
@@ -514,7 +533,8 @@ class _Hud extends StatelessWidget {
         child: buttons,
         builder: (context, buttons) {
           final g = engine, hurry = !g.free && g.time < 10;
-          return Row(
+          final goals = g.objectives;
+          final top = Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
@@ -577,10 +597,47 @@ class _Hud extends StatelessWidget {
               Expanded(child: buttons!),
             ],
           );
+          if (goals.isEmpty) return top;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              top,
+              const SizedBox(height: 3),
+              IgnorePointer(
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [for (final o in goals) _chip(o.text, o.ok)],
+                ),
+              ),
+            ],
+          );
         },
       ),
     );
   }
+
+  Widget _chip(String text, bool? ok) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+    decoration: BoxDecoration(
+      color: switch (ok) {
+        true => const Color(0xFF2F8F4E),
+        false => const Color(0xFFC23A28),
+        null => const Color(0x99000000),
+      },
+      borderRadius: BorderRadius.circular(7),
+    ),
+    child: Text(
+      ok == true ? '$text 완료' : text,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 13,
+        height: 1.25,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
 
   Widget _line(String s, double size, Color color) => FittedBox(
     fit: BoxFit.scaleDown,

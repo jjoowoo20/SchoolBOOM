@@ -14,26 +14,42 @@ Engine play(Stage s, int? goal, Map<Tool, int> levels, int seed) {
   final g = Engine(s, seed: seed, levels: levels, goal: goal)..detail = .25;
   final order = [
     Tool.hole,
-    Tool.meteor,
     Tool.dino,
+    Tool.meteor,
+    Tool.acid,
     Tool.quake,
     Tool.fist,
     Tool.tornado,
     Tool.laser,
     Tool.paw,
+    Tool.bowling,
+    Tool.lunch,
     Tool.chalk,
     Tool.bomb,
   ].where(g.unlocked).toList();
+  // 약점인 도구를 먼저 쓴다
+  int rank(Tool t) => -affinity(s.build, t);
+  final sorted = [
+    for (final r in [-1, 0, 1]) ...order.where((t) => rank(t) == r),
+  ];
+  order
+    ..clear()
+    ..addAll(sorted);
+  var sweep = 0;
   for (var t = 0; g.phase == Phase.play; t++) {
-    if (t % 10 == 0) {
+    if (sweep > 0) {
+      // 레이저는 누른 채로 옆으로 긋는다
+      sweep--;
+      g.pointerMove(g.px + 4, g.py);
+    } else if (t % 10 == 0) {
       g.pointerUp();
       final cells = [
         for (var i = 0; i < g.grid.length; i++)
           if (g.grid[i] != null) i,
       ];
-      final ready = order.where(
-        (k) => g.cooldowns[k.index] <= 0 && !g.hazards.seized(k),
-      );
+      final ready = order
+          .where((k) => g.cooldowns[k.index] <= 0 && !g.hazards.seized(k))
+          .toList();
       if (cells.isNotEmpty) {
         final i = cells[rng.nextInt(cells.length)];
         final big = t % 150 == 0 && ready.isNotEmpty;
@@ -50,6 +66,10 @@ Engine play(Stage s, int? goal, Map<Tool, int> levels, int seed) {
           g
             ..select(big ? ready.first : Tool.hammer)
             ..pointerDown(i % cols * cell, i ~/ cols * cell);
+          if (big && ready.first == Tool.laser) {
+            g.pointerMove(s.left * cell + rng.nextInt(200), g.py);
+            sweep = 140;
+          }
         }
       }
     }

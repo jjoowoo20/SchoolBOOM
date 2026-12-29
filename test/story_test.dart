@@ -65,9 +65,9 @@ void main() {
   });
 
   test('다음 판으로 이어지고 마지막에서 멈춘다', () {
-    expect(Level.story(chapters[0]).next!.chapter, chapters[1]);
+    expect(Level.story(chapters[0]).next!().chapter, chapters[1]);
     expect(Level.story(chapters.last).next, isNull);
-    expect(Level.basic(0).next!.recordId, '1');
+    expect(Level.basic(0).next!().recordId, '1');
     expect(Level.basic(stages.length - 1).next, isNull);
   });
 }

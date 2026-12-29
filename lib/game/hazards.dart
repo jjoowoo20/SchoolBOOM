@@ -28,6 +28,7 @@ class Hazards {
   List<Cell?> _plan = const [];
   late List<double> _spawns; // 다음 로봇이 올 때까지 남은 시간
   final List<RepairBot> bots = [];
+  int kills = 0;
 
   final double shieldMax;
   double shield = 0, shieldFlash = 0, _shieldT = 0;
@@ -136,6 +137,7 @@ class Hazards {
       b.flash = .1;
       if (b.hp > 0) continue;
       bots.remove(b);
+      kills++;
       _spawns.add(respawn);
       if (g._scoring) g.score += 300;
       g.addText('로봇 격추! +300', b.x, b.y - 40, 32, 0xFF9BE9FF);
@@ -233,8 +235,10 @@ class Hazards {
     final old = _plan[goal]!;
     g.grid[goal] = Cell(old.mat, old.color, old.sx, old.sy, g.stage.tough)
       ..hp *= .6
+      ..block = old.block
       ..repaired = true;
     g.dead--;
+    if (g.guarded(old)) g.guardDead--;
     b
       ..target = null
       .._rest = 0;

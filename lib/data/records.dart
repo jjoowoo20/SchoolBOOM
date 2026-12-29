@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../game/challenge.dart';
 import '../game/config.dart';
 import '../game/custom_school.dart';
 import '../game/story.dart';
@@ -52,6 +53,19 @@ class Records {
     final first = chapterStars(n) == 0;
     if (stars > chapterStars(n)) _set('chapter$n', stars);
     return first ? chapterBonus(n) : 0;
+  }
+
+  int challengeStars(int n) => _get('challenge$n', 0);
+  int get challengesDone =>
+      challenges.where((c) => challengeStars(c.number) > 0).length;
+
+  /// 한 곳에서 막혀도 다른 걸 해볼 수 있게 세 개까지 앞서 열어준다.
+  bool challengeOpen(int n) => n <= challengesDone + 3;
+
+  int clearChallenge(int n, int stars) {
+    final first = challengeStars(n) == 0;
+    if (stars > challengeStars(n)) _set('challenge$n', stars);
+    return first ? challengeBonus(n) : 0;
   }
 
   int get coins => _get('coins', 0);

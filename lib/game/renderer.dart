@@ -452,6 +452,28 @@ class WorldRenderer {
         _paintDino(c, e);
       case BlackHole():
         _paintHole(c, e);
+      case BowlingBall():
+        const r = BowlingBall.radius;
+        c.translate(e.x, ground - r);
+        c.rotate(e.rot);
+        c.drawCircle(Offset.zero, r, _f(0xFF1C2F6B));
+        c.drawCircle(const Offset(-12, -14), r * .45, _f(0x33FFFFFF));
+        c.drawArc(
+          Rect.fromCircle(center: Offset.zero, radius: r * .78),
+          .4,
+          1.6,
+          false,
+          _s(0x55FFFFFF, 5),
+        );
+        c.drawCircle(const Offset(8, -20), 6, _f(0xFF0A1230));
+        c.drawCircle(const Offset(22, -10), 6, _f(0xFF0A1230));
+        c.drawCircle(const Offset(10, -2), 6.5, _f(0xFF0A1230));
+      case AcidCloud():
+        _paintCloud(c, e);
+      case Lunch():
+        c.translate(e.x, e.y);
+        c.rotate(e.t * 9);
+        _paintDish(c, e.dish);
       case Tornado():
         for (var i = 0; i < 26; i++) {
           final h = i / 25,
@@ -642,6 +664,105 @@ class WorldRenderer {
       );
     }
     c.restore();
+  }
+
+  void _paintCloud(Canvas c, AcidCloud e) {
+    c.translate(e.x, e.y);
+    final grow = min(1.0, e.t * 3) * min(1.0, (AcidCloud.life - e.t) * 3);
+    // 빗줄기
+    final rain = Path();
+    for (var i = 0; i < 26; i++) {
+      final x = (i / 25 * 2 - 1) * AcidCloud.half;
+      final y = 30 + (e.t * 900 + i * 137) % (ground - e.y - 30);
+      rain
+        ..moveTo(x, y)
+        ..lineTo(x - 3, y + 26);
+    }
+    c.drawPath(rain, _s(0xB39BE34A, 3.5));
+    c.scale(max(.01, grow));
+    final dark = _f(0xFF5E7A35), light = _f(0xFF86A84C);
+    for (final (x, y, r) in const [
+      (-105.0, 8.0, 36.0),
+      (-55.0, -18.0, 50.0),
+      (10.0, -30.0, 58.0),
+      (70.0, -12.0, 46.0),
+      (112.0, 10.0, 32.0),
+    ]) {
+      c.drawCircle(Offset(x, y + 8), r, dark);
+    }
+    for (final (x, y, r) in const [
+      (-105.0, 4.0, 32.0),
+      (-55.0, -24.0, 45.0),
+      (10.0, -37.0, 52.0),
+      (70.0, -18.0, 41.0),
+      (112.0, 6.0, 28.0),
+    ]) {
+      c.drawCircle(Offset(x, y), r, light);
+    }
+    final ink = _f(0xFF22301A);
+    c.drawCircle(const Offset(-22, -14), 7, ink);
+    c.drawCircle(const Offset(30, -14), 7, ink);
+    c.drawLine(
+      const Offset(-36, -30),
+      const Offset(-12, -24),
+      _s(0xFF22301A, 5),
+    );
+    c.drawLine(const Offset(44, -30), const Offset(20, -24), _s(0xFF22301A, 5));
+    c.drawArc(
+      const Rect.fromLTWH(-12, 0, 32, 18),
+      pi,
+      pi,
+      false,
+      _s(0xFF22301A, 5),
+    );
+  }
+
+  void _paintDish(Canvas c, Dish d) {
+    RRect box(double l, double t, double w, double h, double r) =>
+        RRect.fromRectAndRadius(Rect.fromLTWH(l, t, w, h), Radius.circular(r));
+    switch (d) {
+      case Dish.rice:
+        c.drawCircle(const Offset(0, -4), 15, _f(0xFFFFFDF4));
+        c.drawArc(
+          const Rect.fromLTWH(-19, -19, 38, 38),
+          0,
+          pi,
+          true,
+          _f(0xFF9FB3BF),
+        );
+      case Dish.egg:
+        c.drawOval(const Rect.fromLTWH(-20, -14, 40, 28), _f(0xFFFFFDF4));
+        c.drawCircle(const Offset(2, -1), 9, _f(0xFFFFB52E));
+      case Dish.chicken:
+        c.drawLine(const Offset(6, 6), const Offset(20, 20), _s(0xFFFFF4E2, 7));
+        c.drawCircle(const Offset(-4, -4), 16, _f(0xFFB9682B));
+        c.drawCircle(const Offset(-9, -9), 6, _f(0xFFE08A3C));
+      case Dish.milk:
+        c.drawRRect(box(-12, -12, 24, 32, 3), _f(0xFFF4FAFF));
+        c.drawPath(
+          Path()..addPolygon(const [
+            Offset(-12, -12),
+            Offset(0, -24),
+            Offset(12, -12),
+          ], true),
+          _f(0xFF4DA3E0),
+        );
+        c.drawRect(const Rect.fromLTWH(-12, 0, 24, 9), _f(0xFF4DA3E0));
+      case Dish.soup:
+        c.drawArc(
+          const Rect.fromLTWH(-20, -22, 40, 42),
+          0,
+          pi,
+          true,
+          _f(0xFF5F6B75),
+        );
+        c.drawOval(const Rect.fromLTWH(-20, -7, 40, 12), _f(0xFFE0A03C));
+        c.drawRect(const Rect.fromLTWH(-6, -5, 7, 7), _f(0xFFFFFDF4));
+      case Dish.kimchi:
+        c.drawRRect(box(-17, -12, 34, 24, 8), _f(0xFFE0402B));
+        c.drawRRect(box(-11, -8, 10, 16, 4), _f(0xFFFFC9A8));
+        c.drawRRect(box(3, -8, 9, 16, 4), _f(0xFF9BC45A));
+    }
   }
 
   void _paintFist(Canvas c, Fist e) {

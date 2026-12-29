@@ -6,6 +6,7 @@ import '../game/school_art.dart';
 import '../game/story.dart';
 import '../main.dart';
 import 'game_screen.dart';
+import 'job_sheet.dart';
 import 'shop_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -23,14 +24,7 @@ class _StoryScreenState extends State<StoryScreen> {
   bool _loading = false;
 
   Future<void> _open(Chapter c) async {
-    final start = await showDialog<bool>(
-      context: context,
-      builder: (context) => Dialog(
-        backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.all(16),
-        child: SingleChildScrollView(child: _Briefing(c)),
-      ),
-    );
+    final start = await showJobSheet(context, Level.story(c));
     if (start != true || _loading) return;
     _loading = true;
     final level = Level.story(c), art = await SchoolArt.paint(level.stage);
@@ -181,7 +175,7 @@ class _StoryScreenState extends State<StoryScreen> {
                       Text('${c.number}', style: display(30)),
                       if (c.stage.boss != null) ...[
                         const SizedBox(width: 6),
-                        const _BossTag(),
+                        const BossTag(),
                       ],
                       const Spacer(),
                       if (open)
@@ -216,118 +210,4 @@ class _StoryScreenState extends State<StoryScreen> {
       ),
     );
   }
-}
-
-/// 챕터를 시작하기 전에 보여주는 작업 지시서.
-class _Briefing extends StatelessWidget {
-  const _Briefing(this.chapter);
-  final Chapter chapter;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = chapter;
-    const bold = TextStyle(fontWeight: FontWeight.w700);
-    return Center(
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 400),
-        padding: const EdgeInsets.all(22),
-        decoration: BoxDecoration(
-          color: Palette.paper,
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: DefaultTextStyle.merge(
-          style: const TextStyle(color: Palette.ink, fontSize: 16, height: 1.4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Text('작업 지시서 ${c.number}호', style: bold),
-                  if (c.stage.boss != null) ...[
-                    const SizedBox(width: 8),
-                    const _BossTag(),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 4),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(c.stage.name, style: display(30, Palette.ink)),
-              ),
-              const SizedBox(height: 4),
-              Text(c.title, style: bold),
-              const SizedBox(height: 10),
-              Text(c.story),
-              const SizedBox(height: 14),
-              Text(
-                '소재: ${c.stage.build.label}\n'
-                '목표 파괴율: ${c.goal}%\n'
-                '제한 시간: ${c.stage.time.round()}초\n'
-                '첫 통과 보너스: ${comma(chapterBonus(c.number))}코인',
-                style: bold,
-              ),
-              if (_warnings(c.stage).isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  color: const Color(0x1FE0402B),
-                  child: Text(
-                    _warnings(c.stage).join('\n'),
-                    style: const TextStyle(fontSize: 14, height: 1.45),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 8),
-              const Text(
-                '시간이 많이 남을수록 별을 더 받아요.',
-                style: TextStyle(fontSize: 14),
-              ),
-              const SizedBox(height: 18),
-              BoardButton(
-                '철거 시작',
-                primary: true,
-                onPressed: () => Navigator.of(context).pop(true),
-              ),
-              const SizedBox(height: 8),
-              BoardButton(
-                '돌아가기',
-                color: Palette.ink,
-                onPressed: () => Navigator.of(context).pop(false),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-List<String> _warnings(Stage s) => [
-  if (s.boss?.shield ?? false) '방어막: 깨질 때까지 두들겨야 학교에 피해가 들어가요.',
-  if (s.boss?.seize ?? false) '압수: 쓰던 도구를 잠깐 빼앗아요. 바로 다른 도구로 바꾸세요.',
-  if (s.bots > 0) '수리 로봇 ${s.bots}대: 부순 곳을 고쳐요. 때려서 떨어뜨리세요.',
-];
-
-class _BossTag extends StatelessWidget {
-  const _BossTag();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-    decoration: BoxDecoration(
-      color: Palette.red,
-      borderRadius: BorderRadius.circular(5),
-    ),
-    child: const Text(
-      '보스',
-      style: TextStyle(
-        color: Colors.white,
-        fontSize: 12,
-        height: 1.3,
-        fontWeight: FontWeight.w800,
-      ),
-    ),
-  );
 }

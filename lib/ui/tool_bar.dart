@@ -23,8 +23,15 @@ class ToolShelf extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final perRow = size.width < 620 ? 6 : Tool.values.length;
-    final height = size.height < 480 ? 50.0 : (perRow == 6 ? 60.0 : 74.0);
+    // 챌린지에서는 빌려준 도구만 보여준다
+    final tools = engine.trial == null
+        ? Tool.values
+        : Tool.values.where(engine.unlocked).toList();
+    final narrow = size.width < 620;
+    final perRow = narrow ? 5 : max(8, tools.length);
+    final height = size.height < 480
+        ? 50.0
+        : (!narrow ? 74.0 : (tools.length > 10 ? 52.0 : 60.0));
     Widget button(Tool t) => Expanded(
       child: _ToolButton(
         tool: t,
@@ -46,19 +53,17 @@ class ToolShelf extends StatelessWidget {
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1080),
+            constraints: const BoxConstraints(maxWidth: 1260),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               spacing: 6,
               children: [
-                for (var i = 0; i < Tool.values.length; i += perRow)
+                for (var i = 0; i < tools.length; i += perRow)
                   Row(
                     spacing: 6,
                     children: [
                       for (var k = i; k < i + perRow; k++)
-                        k < Tool.values.length
-                            ? button(Tool.values[k])
-                            : const Spacer(),
+                        k < tools.length ? button(tools[k]) : const Spacer(),
                     ],
                   ),
               ],
@@ -107,6 +112,7 @@ class _ToolButton extends StatelessWidget {
           border: selected ? Border.all(color: Palette.yellow, width: 3) : null,
         ),
         child: CustomPaint(
+          painter: _AffinityPainter(affinity(engine.stage.build, tool)),
           foregroundPainter: _CooldownPainter(engine, tool, frame),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -146,6 +152,32 @@ class _ToolButton extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// 버튼 모서리의 상성 표시. 초록 위 화살표는 약점, 빨간 아래 화살표는 저항.
+class _AffinityPainter extends CustomPainter {
+  _AffinityPainter(this.value);
+  final int value;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (value == 0) return;
+    final x = size.width - 13,
+        y = value > 0 ? 6.0 : 15.0,
+        d = value > 0 ? 9 : -9;
+    canvas.drawPath(
+      Path()..addPolygon([
+        Offset(x, y),
+        Offset(x + 6.5, y + d),
+        Offset(x - 6.5, y + d),
+      ], true),
+      Paint()
+        ..color = value > 0 ? const Color(0xFF4CC96B) : const Color(0xFFF0583F),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_AffinityPainter old) => old.value != value;
 }
 
 class _CooldownPainter extends CustomPainter {
@@ -297,6 +329,45 @@ class _IconPainter extends CustomPainter {
         box(9, 22, 4, 8, 0xFF47833E);
         box(16, 22, 4, 8, 0xFF6DB85F);
         dot(21, 6, 1.6, 0xFFFFFDF4);
+      case Tool.bowling:
+        dot(16, 17, 13, 0xFF3F5FC0);
+        dot(12, 12, 5, 0xFF6F8CE0);
+        dot(18, 11, 1.9, 0xFF0A1230);
+        dot(23, 14, 1.9, 0xFF0A1230);
+        dot(18.5, 17, 2, 0xFF0A1230);
+      case Tool.acid:
+        dot(9, 12, 6, 0xFF86A84C);
+        dot(16, 9, 7.5, 0xFF9CC25C);
+        dot(23, 12, 6, 0xFF86A84C);
+        box(7, 12, 18, 6, 0xFF86A84C);
+        for (final (x, y) in const [(9.0, 21.0), (16.0, 23.0), (23.0, 21.0)]) {
+          canvas.drawLine(
+            Offset(x, y),
+            Offset(x - 1.5, y + 7),
+            s(0xFF9BE34A, 2.6),
+          );
+        }
+      case Tool.lunch:
+        box(2, 13, 28, 15, 0xFFB9C6CF);
+        dot(9, 18, 4.2, 0xFFFFFDF4);
+        dot(19, 17.5, 3.4, 0xFFFFB52E);
+        box(15, 22, 11, 4, 0xFFE0402B);
+        dot(9, 24.5, 2.4, 0xFF9BC45A);
+        canvas.drawLine(
+          const Offset(10, 9),
+          const Offset(10, 4),
+          s(0xFFFF9D2E, 2.4),
+        );
+        canvas.drawLine(
+          const Offset(17, 9),
+          const Offset(18, 3),
+          s(0xFFFF9D2E, 2.4),
+        );
+        canvas.drawLine(
+          const Offset(24, 9),
+          const Offset(27, 5),
+          s(0xFFFF9D2E, 2.4),
+        );
       case Tool.hole:
         dot(16, 16, 14, 0xFF703BC0);
         canvas.drawArc(

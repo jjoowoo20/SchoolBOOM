@@ -176,6 +176,21 @@ void main() {
       }
       expect(find.text('챕터 1 실패'), findsOneWidget);
       expect(find.text('다음 챕터'), findsNothing);
+
+      // 챌린지: 빌려준 도구만 보이고 조건이 표시된다
+      await tapText('챕터 고르기');
+      await tester.tap(find.byTooltip('뒤로'));
+      await settle();
+      final challenge = find.byKey(const ValueKey('challenge'));
+      await tester.ensureVisible(challenge);
+      await tester.tap(challenge);
+      await settle();
+      await tester.tap(find.byKey(const ValueKey('challenge_2')));
+      await settle();
+      await tapText('철거 시작');
+      expect(find.text('폭탄'), findsOneWidget);
+      expect(find.text('망치'), findsNothing);
+      expect(find.text('남은 횟수 5'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 3));
     });

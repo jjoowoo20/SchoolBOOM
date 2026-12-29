@@ -78,6 +78,32 @@ class Boss {
   final bool seize; // 쓰던 도구를 잠깐 압수
 }
 
+/// 챌린지에서 부수면 안 되는 건물.
+enum Guard {
+  gym('체육관'),
+  tower('시계탑');
+
+  const Guard(this.label);
+  final String label;
+}
+
+/// 챌린지의 조건. 없는 조건은 null.
+class Trial {
+  const Trial({
+    required this.tools,
+    this.uses,
+    this.guard,
+    this.streak,
+    this.kills,
+  });
+  static const int guardLimit = 15; // 지킬 건물이 이만큼(%) 부서지면 실패
+  final Set<Tool> tools; // 쓸 수 있는 도구
+  final int? uses; // 도구를 쓸 수 있는 횟수
+  final Guard? guard; // 지켜야 하는 건물
+  final int? streak; // 만들어야 하는 연쇄
+  final int? kills; // 떨어뜨려야 하는 수리 로봇
+}
+
 class Stage {
   const Stage({
     required this.name,
@@ -197,7 +223,10 @@ enum Tool {
   meteor('운석', 15, 158, '하늘에서 떨어지는 큰 폭발. 떨어질 곳을 누르세요', 4500, 700),
   fist('로봇 주먹', 9, 80, '누른 곳까지 건물을 뚫고 날아가요', 2600, 450),
   dino('공룡', 17, 0, '누른 쪽에서 나타나 학교를 밟고 지나가요', 7500, 900),
-  hole('블랙홀', 19, 105, '주변을 빨아들였다가 크게 터져요', 5500, 750);
+  hole('블랙홀', 19, 105, '주변을 빨아들였다가 크게 터져요', 5500, 750),
+  bowling('볼링공', 8, 0, '누른 쪽에서 굴러와 1층을 쓸어버려요', 1800, 350),
+  acid('산성비', 14, 0, '구름을 띄워 지붕부터 녹여요', 3600, 500),
+  lunch('급식 폭탄', 5, 75, '오늘의 급식이 날아가 여기저기 터져요', 1200, 300);
 
   const Tool(
     this.label,
@@ -218,6 +247,58 @@ enum Tool {
     >= maxToolLevel => null,
     _ => upgradeCost * level,
   };
+}
+
+/// 소재마다 잘 먹히는 도구와 안 먹히는 도구.
+const Map<Build, ({Set<Tool> weak, Set<Tool> strong})> affinities = {
+  Build.wood: (
+    weak: {Tool.bomb, Tool.laser, Tool.meteor},
+    strong: {Tool.chalk, Tool.paw},
+  ),
+  Build.brick: (
+    weak: {Tool.ball, Tool.hammer, Tool.bowling},
+    strong: {Tool.laser, Tool.acid},
+  ),
+  Build.stone: (
+    weak: {Tool.hammer, Tool.lunch, Tool.quake},
+    strong: {Tool.chalk, Tool.tornado},
+  ),
+  Build.concrete: (
+    weak: {Tool.quake, Tool.paw, Tool.bowling},
+    strong: {Tool.hammer, Tool.tornado},
+  ),
+  Build.rebar: (
+    weak: {Tool.acid, Tool.laser, Tool.fist},
+    strong: {Tool.ball, Tool.bomb},
+  ),
+  Build.steel: (
+    weak: {Tool.laser, Tool.acid, Tool.meteor},
+    strong: {Tool.paw, Tool.bowling},
+  ),
+  Build.titanium: (
+    weak: {Tool.fist, Tool.hole, Tool.lunch},
+    strong: {Tool.laser, Tool.acid},
+  ),
+  Build.alloy: (
+    weak: {Tool.acid, Tool.quake, Tool.dino},
+    strong: {Tool.bomb, Tool.meteor},
+  ),
+  Build.diamond: (
+    weak: {Tool.hammer, Tool.chalk, Tool.fist},
+    strong: {Tool.laser, Tool.acid},
+  ),
+  Build.dark: (
+    weak: {Tool.hole, Tool.tornado, Tool.lunch},
+    strong: {Tool.quake, Tool.dino},
+  ),
+};
+
+const double weakPower = 1.6, strongPower = .6;
+
+/// 약점이면 1, 잘 안 먹히면 -1, 보통이면 0.
+int affinity(Build b, Tool t) {
+  final a = affinities[b]!;
+  return a.weak.contains(t) ? 1 : (a.strong.contains(t) ? -1 : 0);
 }
 
 enum Sfx {

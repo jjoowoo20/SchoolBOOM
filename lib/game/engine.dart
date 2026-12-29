@@ -75,6 +75,7 @@ class Engine {
     this.free = false,
     this.levels = const {},
     this.goal,
+    this.trial,
     this.onSound,
     int? seed,
   }) : school = School.build(stage),
@@ -83,10 +84,19 @@ class Engine {
     grid = school.grid;
     total = school.total;
     jitter = List.generate(cols + 1, (_) => rnd(.6, 1.4));
+    usesLeft = trial?.uses;
+    if (!unlocked(tool)) tool = Tool.values.firstWhere(unlocked);
+    if (trial?.guard case final guard?) {
+      _guardBlock = stage.blocks.indexWhere(
+        (b) => guard == Guard.gym ? b.gym : b.main,
+      );
+      guardTotal = grid.where((c) => c?.block == _guardBlock).length;
+    }
   }
 
   final Stage stage;
   final bool free;
+  final Trial? trial; // 챌린지 조건
   final int? goal; // 스토리의 목표 파괴율(%). 넘기면 바로 통과
   final Map<Tool, int> levels; // 없는 도구는 1레벨, 0이면 잠김
   final void Function(Sfx sound, double volume)? onSound;
@@ -135,7 +145,66 @@ class Engine {
   double? _laserX, _laserY;
 
   int get multiplier => min(8, 1 + streak ~/ 80);
-  int get percent => min(100, (dead / (total * clearRatio) * 100).floor());
+  int _guardBlock = -1, guardTotal = 0, guardDead = 0;
+  int? usesLeft;
+  double _idle = 0;
+  String failReason = '';
+
+  bool guarded(Cell c) => c.block == _guardBlock;
+  int get guardPercent =>
+      guardTotal == 0 ? 0 : (guardDead / guardTotal * 100).floor();
+
+  /// 파괴율. 지켜야 하는 건물은 빼고 센다.
+  int get percent => min(
+    100,
+    ((dead - guardDead) / ((total - guardTotal) * clearRatio) * 100).floor(),
+  );
+
+  /// 챌린지에서 화면에 보여줄 조건들과 지금 상태.
+  List<({String text, bool? ok})> get objectives {
+    final t = trial;
+    if (t == null) return const [];
+    return [
+      if (usesLeft case final n?) (text: '남은 횟수 $n', ok: n > 0 ? null : false),
+      if (t.guard case final g?)
+        (
+          text: '${g.label} 피해 $guardPercent/${Trial.guardLimit}%',
+          ok: guardPercent < 8 ? null : false,
+        ),
+      if (t.streak case final n?)
+        (
+          text: '연쇄 ${min(bestStreak, n)}/$n',
+          ok: bestStreak >= n ? true : null,
+        ),
+      if (t.kills case final n?)
+        (
+          text: '격추 ${min(hazards.kills, n)}/$n',
+          ok: hazards.kills >= n ? true : null,
+        ),
+    ];
+  }
+
+  bool get _achieved =>
+      percent >= (goal ?? 100) &&
+      bestStreak >= (trial?.streak ?? 0) &&
+      hazards.kills >= (trial?.kills ?? 0);
+
+  /// 챌린지에서 더 할 수 없게 됐는지 살핀다.
+  void _checkTrial(double dt) {
+    if (guardTotal > 0 && guardPercent >= Trial.guardLimit) {
+      failReason = '${trial!.guard!.label}이 너무 많이 부서졌어요.';
+      return finish();
+    }
+    if (usesLeft != 0) return;
+    // 마지막 도구의 여파가 다 끝날 때까지 기다린다
+    final busy = entities.isNotEmpty || chunks.isNotEmpty || laserOn;
+    _idle = busy ? 0 : _idle + dt;
+    if (_idle > 1.5) {
+      failReason = '도구를 다 썼어요.';
+      finish();
+    }
+  }
+
   int get finalScore => score + bonus;
   bool get _scoring => phase != Phase.result;
 
@@ -145,7 +214,15 @@ class Engine {
 
   int level(Tool t) => levels[t] ?? 1;
   bool unlocked(Tool t) => level(t) > 0;
-  double power(Tool t) => powerAt(level(t));
+
+  /// 레벨과 소재의 상성을 모두 넣은 세기.
+  double power(Tool t) =>
+      powerAt(level(t)) *
+      switch (affinity(stage.build, t)) {
+        1 => weakPower,
+        -1 => strongPower,
+        _ => 1,
+      };
   double reach(Tool t) => reachAt(level(t));
 
   double maxCooldown(Tool t) =>
@@ -203,6 +280,7 @@ class Engine {
   // ───────── 부수기 ─────────
   void _kill(Cell c, double wx, double wy, double ix, double iy) {
     dead++;
+    if (guarded(c)) guardDead++;
     streak++;
     _streakT = 1.3;
     if (_scoring) {
@@ -591,6 +669,10 @@ class Engine {
     final x = px, y = py;
     if (tool == Tool.hammer) return _swing();
     if (tool == Tool.ball || cooldowns[tool.index] > 0) return;
+    if (usesLeft case final n?) {
+      if (n <= 0) return;
+      usesLeft = n - 1;
+    }
     if (tool == Tool.laser) {
       if (!laserOn) laserEnergy = 1;
       laserOn = true;
@@ -598,6 +680,7 @@ class Engine {
       return;
     }
     cooldowns[tool.index] = maxCooldown(tool);
+    _tellAffinity();
     switch (tool) {
       case Tool.bomb:
         entities.add(Bomb(x, min(y, ground - 12)));
@@ -646,12 +729,58 @@ class Engine {
         entities.add(Dino(edge, dir));
         sound(Sfx.roar);
         addText('크아앙!', edge + dir * 150, ground - 260, 54, 0xFFA6FF7D);
+      case Tool.bowling:
+        final dir = x < worldW / 2 ? 1 : -1;
+        final edge = dir > 0
+            ? stage.left * cell - 200
+            : stage.right * cell + 200;
+        entities.add(BowlingBall(edge, dir));
+        sound(Sfx.rumble);
+      case Tool.acid:
+        entities.add(AcidCloud(x, sky - 40));
+        sound(Sfx.whoosh);
+      case Tool.lunch:
+        const menu = Dish.values;
+        for (var i = 0; i < 6; i++) {
+          entities.add(
+            Delayed(i * .09, (g) {
+              g.entities.add(
+                Lunch(
+                  menu[i % menu.length],
+                  x < worldW / 2
+                      ? stage.left * cell - 260
+                      : stage.right * cell + 260,
+                  ground - 40,
+                  x + g.rnd(-75, 75),
+                  y + g.rnd(-65, 65),
+                ),
+              );
+              g.sound(Sfx.whoosh, .6);
+            }),
+          );
+        }
+        addText('급식 왔어요!', x, y - 110, 44, 0xFFFFD84D);
       case Tool.hole:
         entities.add(BlackHole(x, min(y, ground - 30)));
         sound(Sfx.whoosh);
       case Tool.hammer || Tool.ball || Tool.laser:
         break;
     }
+  }
+
+  final Set<Tool> _told = {};
+
+  /// 도구를 처음 쓸 때 상성을 알려준다.
+  void _tellAffinity() {
+    final a = affinity(stage.build, tool);
+    if (a == 0 || !_told.add(tool)) return;
+    addText(
+      a > 0 ? '효과가 굉장해요!' : '별로 안 먹혀요...',
+      px,
+      py + 50,
+      36,
+      a > 0 ? 0xFFA6FF7D : 0xFFB9C6CF,
+    );
   }
 
   void _swing() {
@@ -802,7 +931,7 @@ class Engine {
     if (cleared && !free) bonus = max(0, time).ceil() * 300;
     sound(Sfx.bell);
     final word = !cleared
-        ? (goal == null ? '수업 끝!' : '시간 끝!')
+        ? (goal == null ? '수업 끝!' : (time > 0 ? '실패!' : '시간 끝!'))
         : (percent >= 100 ? '완전 철거!' : '목표 달성!');
     addText(word, worldW / 2, sky + 170, 84, 0xFFFFD84D);
   }
@@ -825,8 +954,9 @@ class Engine {
           time -= dt;
           if (time > 0 && time < 5 && time.ceil() != before) sound(Sfx.click);
         }
-        final cleared = percent >= (goal ?? 100);
+        final cleared = _achieved;
         if (cleared || (!free && time <= 0)) finish(cleared: cleared);
+        if (trial != null) _checkTrial(dt);
       case Phase.ending:
         _endT -= dt;
         if (_endT <= 0) phase = Phase.result;

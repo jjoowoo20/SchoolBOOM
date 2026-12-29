@@ -357,3 +357,120 @@ class BlackHole extends Entity {
     return false;
   }
 }
+
+/// 땅을 굴러 1층을 쓸어버리는 볼링공. 많이 부술수록 느려진다.
+class BowlingBall extends Entity {
+  BowlingBall(this.x, this.dir);
+  static const double radius = 46;
+  final int dir;
+  double x, speed = 760, rot = 0;
+  int _hit = 0;
+
+  @override
+  bool step(Engine g, double dt) {
+    final power = g.power(Tool.bowling), reach = g.reach(Tool.bowling);
+    x += dir * speed * dt;
+    rot += dir * speed * dt / radius;
+    final n = g.blast(
+      x,
+      ground - radius,
+      (radius + 8) * reach,
+      0.75 * min(5, g.stage.tough) * power,
+      push: 260,
+      bx: dir * speed * .5,
+      by: -160,
+    );
+    if (n > 0) {
+      if (_hit < 60 && _hit + n >= 60) {
+        g.addText('스트라이크!', x, ground - 170, 56, 0xFFFFD84D);
+        g.sound(Sfx.bigBoom, .8);
+      }
+      _hit += n;
+      g.addShake(5);
+      g.sound(Sfx.boom, .6);
+    }
+    // 강화할수록 덜 느려져서 더 멀리 굴러간다
+    speed -= 70 * dt + n * 1.6 / power;
+    if (speed > 60 && x > -400 && x < worldW + 400) return true;
+    for (var i = 0; i < 5; i++) {
+      g.addDust(x + g.rnd(-40, 40), ground - 20, g.rnd(20, 40));
+    }
+    return false;
+  }
+}
+
+/// 떠 있는 동안 아래쪽 지붕을 녹이는 산성 구름.
+class AcidCloud extends Entity {
+  AcidCloud(this.x, this.y);
+  static const double life = 5, half = 135;
+  final double x, y;
+  double t = 0, _tick = 0;
+
+  @override
+  bool step(Engine g, double dt) {
+    t += dt;
+    _tick += dt;
+    final power = g.power(Tool.acid), reach = g.reach(Tool.acid);
+    while (_tick > .035) {
+      _tick -= .035;
+      final dx = x + g.rnd(-half, half) * reach, gx = (dx / cell).floor();
+      if (gx < 0 || gx >= cols) continue;
+      // 맨 위 칸을 찾아 녹인다
+      var gy = 0;
+      while (gy < rows && g.grid[gy * cols + gx] == null) {
+        gy++;
+      }
+      final top = gy * cell;
+      g.blast(
+        dx,
+        top + 6,
+        20 * reach,
+        1.5 * min(6, g.stage.tough) * power,
+        push: 30,
+        by: -60,
+      );
+      if (g.chance(.4 * g.detail)) {
+        g.addSpark(dx, top, g.rnd(-50, 50), -g.rnd(60, 160), 0xFF9BE34A, .4);
+      }
+      if (g.chance(.1)) g.addDust(dx, top, g.rnd(12, 24));
+    }
+    g.sound(Sfx.rumble, .3);
+    return t < life;
+  }
+}
+
+enum Dish { rice, egg, chicken, milk, soup, kimchi }
+
+/// 포물선을 그리며 날아가 터지는 급식 메뉴.
+class Lunch extends Entity {
+  Lunch(this.dish, this.x0, this.y0, this.tx, this.ty) : x = x0, y = y0;
+  static const double flight = .8;
+  final Dish dish;
+  final double x0, y0, tx, ty;
+  double x, y, t = 0;
+
+  @override
+  bool step(Engine g, double dt) {
+    t += dt;
+    final k = min(1.0, t / flight);
+    x = x0 + (tx - x0) * k;
+    y = y0 + (ty - y0) * k - sin(k * pi) * 260;
+    if (k < 1) return true;
+    const colors = {
+      Dish.rice: 0xFFFFFDF4,
+      Dish.egg: 0xFFFFD84D,
+      Dish.chicken: 0xFFE08A3C,
+      Dish.milk: 0xFFDDEBFF,
+      Dish.soup: 0xFFE0A03C,
+      Dish.kimchi: 0xFFE0402B,
+    };
+    g.explode(
+      x,
+      y,
+      48 * g.reach(Tool.lunch),
+      1.6 * min(5, g.stage.tough) * g.power(Tool.lunch),
+      colors[dish]!,
+    );
+    return false;
+  }
+}

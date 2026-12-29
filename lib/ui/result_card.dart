@@ -26,17 +26,23 @@ class ResultCard extends StatelessWidget {
   final VoidCallback onHome, onRetry, onShop;
   final VoidCallback? onNext;
 
+  String _failNote(Engine g) {
+    if (g.failReason.isNotEmpty) return '${g.failReason} 다른 방법을 써보세요.';
+    final left = level.goal! - g.percent;
+    if (left <= 0) return '파괴율은 넘겼는데 다른 조건이 남았어요.';
+    return level.challenge == null
+        ? '목표까지 $left% 남았어요. 약점인 도구를 키워서 다시 도전해보세요.'
+        : '목표까지 $left% 남았어요. 아깝네요!';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final g = engine, chapter = level.chapter;
-    final result = chapter == null
+    final g = engine, mission = level.mission;
+    final result = mission == null
         ? gradeFor(g.percent)
         : g.passed
-        ? (grade: '합', note: chapter.ending)
-        : (
-            grade: '재',
-            note: '목표까지 ${chapter.goal - g.percent}% 남았어요. 도구를 강화하고 다시 도전해보세요.',
-          );
+        ? (grade: '합', note: level.ending)
+        : (grade: '재', note: _failNote(g));
     TableRow row(String k, String v, [TextStyle? style]) => TableRow(
       children: [
         Container(
@@ -77,15 +83,15 @@ class ResultCard extends StatelessWidget {
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            chapter == null
+                            mission == null
                                 ? '철거 성적표'
-                                : '챕터 ${chapter.number} ${g.passed ? '통과' : '실패'}',
+                                : '$mission ${g.passed ? '통과' : '실패'}',
                             style: display(32, Palette.ink),
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text('${g.stage.name}${g.free ? ' (자유 모드)' : ''}'),
-                        if (chapter != null) ...[
+                        if (mission != null) ...[
                           const SizedBox(height: 6),
                           StarRow(g.stars, size: 28),
                         ],
@@ -107,9 +113,9 @@ class ResultCard extends StatelessWidget {
                 children: [
                   row(
                     '파괴율',
-                    chapter == null
+                    mission == null
                         ? '${g.percent}%'
-                        : '${g.percent}% (목표 ${chapter.goal}%)',
+                        : '${g.percent}% (목표 ${level.goal}%)',
                   ),
                   row('최대 연쇄', '${comma(g.bestStreak)}칸'),
                   row('시간 보너스', '+${comma(g.bonus)}'),
@@ -129,7 +135,9 @@ class ResultCard extends StatelessWidget {
               const SizedBox(height: 14),
               if (onNext != null) ...[
                 BoardButton(
-                  chapter == null ? '다음 학교' : '다음 챕터',
+                  mission == null
+                      ? '다음 학교'
+                      : (level.challenge == null ? '다음 챕터' : '다음 챌린지'),
                   primary: true,
                   onPressed: onNext!,
                 ),
@@ -142,7 +150,9 @@ class ResultCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: BoardButton(
-                      chapter == null ? '학교 고르기' : '챕터 고르기',
+                      mission == null
+                          ? '학교 고르기'
+                          : (level.challenge == null ? '챕터 고르기' : '챌린지 고르기'),
                       color: Palette.ink,
                       onPressed: onHome,
                     ),
