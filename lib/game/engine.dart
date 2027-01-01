@@ -90,6 +90,7 @@ class Engine {
 
   final Stage stage;
   final bool free;
+  bool get timed => !free && stage.time > 0; // 제한 시간이 있는 판
   final Trial? trial; // 챌린지 조건
   final int? goal; // 스토리의 목표 파괴율(%). 넘기면 바로 통과
   final Map<Tool, int> levels; // 없는 도구는 1레벨, 0이면 잠김
@@ -862,7 +863,7 @@ class Engine {
     phase = Phase.ending;
     down = laserOn = false;
     _endT = 2.1;
-    if (cleared && !free) bonus = max(0, time).ceil() * 300;
+    if (cleared && timed) bonus = max(0, time).ceil() * 300;
     sound(Sfx.bell);
     final word = !cleared
         ? (goal != null
@@ -884,13 +885,13 @@ class Engine {
         if (down && tool == Tool.hammer) _swing();
         _stepLaser(dt);
         hazards.step(dt);
-        if (!free) {
+        if (timed) {
           final before = time.ceil();
           time -= dt;
           if (time > 0 && time < 5 && time.ceil() != before) sound(Sfx.click);
         }
         final cleared = _achieved;
-        if (cleared || (!free && time <= 0)) finish(cleared: cleared);
+        if (cleared || (timed && time <= 0)) finish(cleared: cleared);
         if (trial != null) _checkTrial(dt);
       case Phase.ending:
         _endT -= dt;

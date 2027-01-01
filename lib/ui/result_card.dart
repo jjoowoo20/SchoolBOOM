@@ -118,7 +118,7 @@ class ResultCard extends StatelessWidget {
                         : '${g.percent}% (목표 ${level.goal}%)',
                   ),
                   row('최대 연쇄', '${comma(g.bestStreak)}칸'),
-                  row('시간 보너스', '+${comma(g.bonus)}'),
+                  if (g.timed || g.free) row('시간 보너스', '+${comma(g.bonus)}'),
                   row(
                     '총점',
                     '${comma(g.finalScore)}점',

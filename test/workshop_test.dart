@@ -145,6 +145,23 @@ void main() {
     });
   });
 
+  test('그림은 시간 제한 없이 부수고, 다 부수면 끝난다', () {
+    final mask = PictureMask(8, 8, 1, List.filled(64, 0xFF3366CC));
+    final g = Engine(Workshop.toStage(mask, Build.wood, SkyTheme.day), seed: 1);
+    for (var i = 0; i < 60 * 200; i++) {
+      g.step(1 / 60);
+    }
+    expect(g.phase, Phase.play, reason: '200초가 지나도 계속할 수 있다');
+    for (var i = 0; i < 20 && g.phase == Phase.play; i++) {
+      g.blast(worldW / 2, ground - 48, 200, 99999);
+      for (var k = 0; k < 60; k++) {
+        g.step(1 / 60);
+      }
+    }
+    expect(g.passed, isTrue);
+    expect(g.bonus, 0);
+  });
+
   testWidgets('기본 그림은 모두 선명하게 만들 수 있다', (tester) async {
     await tester.runAsync(() async {
       for (final s in StockPicture.values) {

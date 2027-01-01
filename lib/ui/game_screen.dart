@@ -532,7 +532,7 @@ class _Hud extends StatelessWidget {
         listenable: frame,
         child: buttons,
         builder: (context, buttons) {
-          final g = engine, hurry = !g.free && g.time < 10;
+          final g = engine, hurry = g.timed && g.time < 10;
           final goals = g.objectives;
           final top = Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -561,7 +561,9 @@ class _Hud extends StatelessWidget {
                   child: Column(
                     children: [
                       _line(
-                        g.free ? '자유' : '${max(0, g.time).ceil()}',
+                        g.timed
+                            ? '${max(0, g.time).ceil()}'
+                            : (g.free ? '자유' : '무제한'),
                         small ? 30 : 38,
                         hurry ? const Color(0xFFFF7A63) : Colors.white,
                       ),

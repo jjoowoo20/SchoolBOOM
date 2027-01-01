@@ -267,7 +267,7 @@ abstract final class Workshop {
   static Stage toStage(PictureMask mask, Build build, SkyTheme theme) => Stage(
     name: '내 그림',
     desc: '',
-    time: ((30 + mask.count * .011) / 5).round() * 5.0,
+    time: 0, // 그림은 시간 제한 없이 부순다
     tough: 2.6 * build.tough,
     theme: theme,
     blocks: const [],

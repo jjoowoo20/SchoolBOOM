@@ -202,7 +202,7 @@ class Stage {
   }) : sign = sign ?? name;
   final String name, desc;
   final String sign; // 건물 간판에 쓰는 이름
-  final double time; // 제한 시간(초)
+  final double time; // 제한 시간(초). 0이면 제한이 없다
   final double tough; // 내구도 배율
   final SkyTheme theme;
   final List<Block> blocks;
