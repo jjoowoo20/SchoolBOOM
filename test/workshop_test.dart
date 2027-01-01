@@ -7,6 +7,7 @@ import 'package:schoolboom/data/records.dart';
 import 'package:schoolboom/game/config.dart';
 import 'package:schoolboom/game/engine.dart';
 import 'package:schoolboom/game/sound.dart';
+import 'package:schoolboom/game/stock_pictures.dart';
 import 'package:schoolboom/game/workshop.dart';
 import 'package:schoolboom/main.dart';
 import 'package:schoolboom/ui/workshop_screen.dart';
@@ -21,48 +22,73 @@ Future<Uint8List> png(ui.Image i) async =>
     (await i.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
 
 void main() {
-  testWidgets('사진을 굵은 도트로 바꾸고 정해진 색만 쓴다', (tester) async {
+  /// 배경이 하얀 인물 사진처럼 색이 조금씩 계속 변하는 그림.
+  void portrait(Canvas c) {
+    c.drawColor(Colors.white, BlendMode.src);
+    c.drawOval(
+      const Rect.fromLTWH(200, 80, 400, 480),
+      Paint()
+        ..shader = ui.Gradient.radial(
+          const Offset(340, 250),
+          330,
+          const [Color(0xFFF6D3B5), Color(0xFFD9A27C), Color(0xFF7A4A33)],
+          const [0, .5, 1],
+        ),
+    );
+  }
+
+  void logo(Canvas c) {
+    c.drawCircle(const Offset(300, 300), 250, Paint()..color = Colors.red);
+    c.drawRect(
+      const Rect.fromLTWH(180, 240, 240, 120),
+      Paint()..color = Colors.white,
+    );
+    c.drawCircle(const Offset(300, 300), 40, Paint()..color = Colors.blue);
+  }
+
+  testWidgets('사진은 굵은 블록과 정해진 색으로 바꾸고 원본을 남기지 않는다', (tester) async {
     await tester.runAsync(() async {
-      final image = await draw(800, 600, (c) {
-        for (var i = 0; i < 800; i++) {
-          c.drawRect(
-            Rect.fromLTWH(i.toDouble(), 0, 1, 600),
-            Paint()..color = Color.fromARGB(255, i % 256, i ~/ 4, 90),
-          );
-        }
-      });
-      final m = await Workshop.load(await png(image));
+      final p = await Workshop.load(await png(await draw(800, 600, portrait)));
+      final m = p.mask;
+      expect(p.sharp, isFalse);
       expect(m.w ~/ m.dot, Workshop.maxDots);
       expect(m.h ~/ m.dot, 15);
-      expect(m.w, lessThanOrEqualTo(PictureMask.maxW));
-      expect(m.h, lessThanOrEqualTo(PictureMask.maxH));
       expect(m.colors.toSet().difference(PictureMask.palette.toSet()), isEmpty);
     });
   });
 
-  testWidgets('투명한 그림은 모양대로 만들고, 가만히 두면 무너지지 않는다', (tester) async {
+  testWidgets('색이 단순한 그림은 선명하게, 모양대로 만든다', (tester) async {
     await tester.runAsync(() async {
-      final image = await draw(
-        400,
-        400,
-        (c) => c.drawCircle(
-          const Offset(200, 200),
-          150,
-          Paint()..color = Colors.red,
-        ),
-      );
-      final m = await Workshop.fromImage(image);
+      final p = await Workshop.load(await png(await draw(600, 600, logo)));
+      final m = p.mask;
+      expect(p.sharp, isTrue);
+      expect(m.dot, 1);
+      expect(m.h, PictureMask.maxH);
       expect(m.colors.first, 0);
-      expect(m.colors, contains(PictureMask.plankColor));
+      expect(m.planks, isNotEmpty);
+
       final g = Engine(Workshop.toStage(m, Build.wood, SkyTheme.day), seed: 1);
       expect(g.total, m.count);
-      g.blast(worldW / 2, g.sky + 60, 20, 999);
+      g.blast(worldW / 2, g.sky + 90, 20, 999);
       final once = g.dead;
       for (var i = 0; i < 120; i++) {
         g.step(1 / 60);
       }
       expect(once, greaterThan(0));
       expect(g.dead - once, lessThan(40), reason: '한 번 쳤다고 다 무너지면 안 된다');
+    });
+  });
+
+  testWidgets('기본 그림은 모두 선명하게 만들 수 있다', (tester) async {
+    await tester.runAsync(() async {
+      for (final s in StockPicture.values) {
+        final p = await Workshop.fromImage(
+          await draw(600, 600, s.paint),
+          drawing: true,
+        );
+        expect(p.sharp, isTrue, reason: s.label);
+        expect(p.mask.count, greaterThan(800), reason: s.label);
+      }
     });
   });
 
@@ -128,6 +154,11 @@ void main() {
     await tester.tap(find.text('그림 고르기'));
     await settle();
     expect(find.textContaining('열 수 없어요'), findsNothing);
+    // 기본 그림으로도 바꿀 수 있다
+    final stock = find.byKey(const ValueKey('stock_clock'));
+    await tester.ensureVisible(stock);
+    await tester.tap(stock);
+    await settle();
     final start = find.text('부수기 시작');
     await tester.scrollUntilVisible(
       start,

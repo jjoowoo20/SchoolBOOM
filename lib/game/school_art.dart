@@ -7,6 +7,7 @@ import '../ui/theme.dart';
 import 'config.dart';
 import 'engine.dart' show shade;
 import 'school.dart';
+import 'workshop.dart';
 
 const double artScale = 2;
 const double tile = cell * artScale; // 그림에서 한 칸의 크기
@@ -24,10 +25,16 @@ class SchoolArt {
   /// 목록과 미리보기에 쓰는 작은 그림. 메모리를 아끼려고 따로 그린다.
   static Future<SchoolArt> thumbnail(Stage stage) => paint(stage, scale: .6);
 
-  static Future<SchoolArt> paint(Stage stage, {double scale = artScale}) async {
+  static Future<SchoolArt> paint(
+    Stage stage, {
+    double scale = artScale,
+    WorkshopPicture? picture,
+  }) async {
     final rec = ui.PictureRecorder();
     final canvas = Canvas(rec)..scale(scale);
-    if (stage.picture case final p?) {
+    if (picture != null && picture.sharp) {
+      _paintSharp(canvas, stage, picture);
+    } else if (stage.picture case final p?) {
       _paintPicture(canvas, stage, p);
     } else {
       _paintSchool(canvas, School.build(stage));
@@ -41,6 +48,22 @@ class SchoolArt {
     pic.dispose();
     return SchoolArt._(stage, image);
   }
+}
+
+/// 색이 단순한 그림은 원래 모양 그대로 그린다.
+void _paintSharp(Canvas c, Stage st, WorkshopPicture picture) {
+  final p = picture.mask, top = rows - p.h;
+  for (final i in p.planks) {
+    final x = st.left + i % p.w, y = top + i ~/ p.w;
+    _rect(c, x, y, 1, 1, const Color(PictureMask.plankColor));
+    if (y.isEven) _rect(c, x, y, 1, .12, const Color(0x40402000));
+  }
+  c.drawImageRect(
+    picture.image!,
+    picture.crop,
+    Rect.fromLTWH(st.left * cell, top * cell, p.w * cell, p.h * cell),
+    Paint()..filterQuality = FilterQuality.medium,
+  );
 }
 
 /// 도트 그림. 점마다 블록처럼 밝고 어두운 모서리를 준다.

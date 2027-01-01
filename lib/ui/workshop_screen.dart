@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -5,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../game/config.dart';
 import '../game/level.dart';
 import '../game/school_art.dart';
+import '../game/stock_pictures.dart';
 import '../game/workshop.dart';
 import '../main.dart';
 import 'game_screen.dart';
@@ -32,7 +35,7 @@ class WorkshopScreen extends StatefulWidget {
 }
 
 class _WorkshopScreenState extends State<WorkshopScreen> {
-  PictureMask? _picture;
+  WorkshopPicture? _picture;
   SchoolArt? _preview;
   Build _build = Build.wood;
   SkyTheme _theme = SkyTheme.day;
@@ -41,26 +44,41 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
 
   @override
   void dispose() {
+    _picture?.dispose();
     _preview?.dispose();
     super.dispose();
   }
 
-  Future<void> _choose() async {
+  Future<void> _choose() => _load(() async {
+    final bytes = await widget.pick();
+    return bytes == null ? null : Workshop.load(bytes);
+  });
+
+  Future<void> _chooseStock(StockPicture p) => _load(() async {
+    final rec = ui.PictureRecorder();
+    p.paint(Canvas(rec));
+    final drawn = rec.endRecording(), size = StockPicture.size.round();
+    final image = await drawn.toImage(size, size);
+    drawn.dispose();
+    return Workshop.fromImage(image, drawing: true);
+  });
+
+  Future<void> _load(Future<WorkshopPicture?> Function() read) async {
     if (_busy) return;
     setState(() {
       _busy = true;
       _error = '';
     });
-    PictureMask? picture;
+    WorkshopPicture? picture;
     SchoolArt? preview;
     var error = '';
     try {
-      final bytes = await widget.pick();
-      if (bytes != null) {
-        picture = await Workshop.load(bytes);
+      picture = await read();
+      if (picture != null) {
         preview = await SchoolArt.paint(
-          Workshop.toStage(picture, _build, _theme),
+          Workshop.toStage(picture.mask, _build, _theme),
           scale: 1,
+          picture: picture,
         );
       }
     } on WorkshopException catch (e) {
@@ -70,28 +88,34 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
       error = '그림을 가져오지 못했어요. 다시 시도해주세요.';
     }
     if (!mounted) {
+      picture?.dispose();
       preview?.dispose();
       return;
     }
-    final old = _preview;
+    final oldPicture = _picture, oldPreview = _preview;
     setState(() {
       _busy = false;
       _error = error;
-      if (picture != null) {
+      if (preview != null) {
         _picture = picture;
         _preview = preview;
       }
     });
-    if (picture == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) => old?.dispose());
+    if (preview == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      oldPicture?.dispose();
+      oldPreview?.dispose();
+    });
   }
 
   Future<void> _start() async {
     final picture = _picture;
     if (picture == null || _busy) return;
     _busy = true;
-    final level = Level.workshop(Workshop.toStage(picture, _build, _theme));
-    final art = await SchoolArt.paint(level.stage);
+    final level = Level.workshop(
+      Workshop.toStage(picture.mask, _build, _theme),
+    );
+    final art = await SchoolArt.paint(level.stage, picture: picture);
     _busy = false;
     if (!mounted) return art.dispose();
     await Navigator.of(context).push(
@@ -134,6 +158,15 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
               ),
               const SizedBox(height: 6),
               _frame(),
+              if (_picture != null && !_picture!.sharp)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text(
+                    '사진이라서 블록으로 바꿨어요. 색이 단순한 그림은 선명하게 나와요.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Palette.yellow, fontSize: 14),
+                  ),
+                ),
               const SizedBox(height: 10),
               if (_error.isNotEmpty)
                 Container(
@@ -163,6 +196,12 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
                 '그림은 이 기기 안에서만 쓰고 인터넷에 올리지 않아요.\n다른 사람 사진은 꼭 허락받고 쓰세요.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Palette.chalk, fontSize: 13),
+              ),
+              _title('기본 그림'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [for (final p in StockPicture.values) _stock(p)],
               ),
               if (_picture != null) ...[
                 _title('소재'),
@@ -222,7 +261,7 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
           ? SchoolPicture(preview)
           : const Center(
               child: Text(
-                '그림을 고르면 굵은 도트로 바꿔서\n부술 수 있게 만들어요.\n\n로고, 캐릭터, 직접 그린 그림처럼\n단순한 그림이 잘 나와요.',
+                '내 그림을 고르거나\n아래 기본 그림을 눌러보세요.\n\n로고, 캐릭터, 직접 그린 그림은 선명하게,\n사진은 굵은 블록으로 나와요.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Palette.ink,
@@ -235,8 +274,57 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
     );
   }
 
+  Widget _stock(StockPicture p) => Semantics(
+    button: true,
+    label: '${p.label} 고르기',
+    excludeSemantics: true,
+    child: Material(
+      key: ValueKey('stock_${p.name}'),
+      color: Palette.boardDark,
+      borderRadius: BorderRadius.circular(10),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _chooseStock(p),
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            children: [
+              CustomPaint(
+                size: const Size.square(82),
+                painter: _StockPainter(p),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                p.label,
+                style: const TextStyle(
+                  color: Palette.chalk,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
   Widget _title(String s) => Padding(
     padding: const EdgeInsets.only(top: 18, bottom: 8),
     child: Text(s, style: display(20, Palette.yellow)),
   );
+}
+
+class _StockPainter extends CustomPainter {
+  const _StockPainter(this.picture);
+  final StockPicture picture;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / StockPicture.size);
+    picture.paint(canvas);
+  }
+
+  @override
+  bool shouldRepaint(_StockPainter old) => old.picture != picture;
 }

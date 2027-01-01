@@ -78,11 +78,18 @@ class Boss {
   final bool seize; // 쓰던 도구를 잠깐 압수
 }
 
-/// 학교 대신 부술 도트 그림. 칸마다 색이 있고, 0이면 빈칸이다.
+/// 학교 대신 부술 그림. 칸마다 색이 있고, 0이면 빈칸이다.
 class PictureMask {
-  const PictureMask(this.w, this.h, this.dot, this.colors);
+  const PictureMask(
+    this.w,
+    this.h,
+    this.dot,
+    this.colors, [
+    this.planks = const {},
+  ]);
   final int w, h, dot; // dot: 점 하나가 차지하는 칸 수
   final List<int> colors;
+  final Set<int> planks; // 선명한 그림에서 아래를 받치는 나무판 칸
   int get count => colors.where((c) => c != 0).length;
 
   static const int maxW = 90, maxH = 56; // 칸 수
@@ -116,6 +123,25 @@ class PictureMask {
       }
     }
     return PictureMask(w, h, dot, colors);
+  }
+
+  /// 선명한 그림용: 칸마다 원래 색을 그대로 쓴다.
+  factory PictureMask.sharp(int w, int h, List<int> px) {
+    final colors = List.filled(w * h, 0), planks = <int>{};
+    for (var x = 0; x < w; x++) {
+      var started = false;
+      for (var y = 0; y < h; y++) {
+        final i = y * w + x, p = i * 4;
+        if (px[p + 3] >= 110) {
+          started = true;
+          colors[i] = 0xFF000000 | px[p] << 16 | px[p + 1] << 8 | px[p + 2];
+        } else if (started) {
+          colors[i] = plankColor;
+          planks.add(i);
+        }
+      }
+    }
+    return PictureMask(w, h, 1, colors, planks);
   }
 
   static int _nearest(int r, int g, int b) {

@@ -10,16 +10,26 @@ class WorkshopException implements Exception {
   final String message;
 }
 
-/// 고른 그림을 굵은 도트 그림으로 바꾼다.
+/// 부술 준비가 된 그림.
+class WorkshopPicture {
+  WorkshopPicture(this.mask, [this.image, this.crop = ui.Rect.zero]);
+  final PictureMask mask;
+  final ui.Image? image; // 선명하게 보여줄 때만 있다
+  final ui.Rect crop; // 투명한 여백을 뺀 부분
+  bool get sharp => image != null;
+  void dispose() => image?.dispose();
+}
+
+/// 고른 그림을 부술 수 있게 바꾼다. 기기 밖으로는 보내지 않는다.
 ///
-/// 원본은 점의 색만 읽고 바로 버린다. 기기 밖으로 보내지 않고, 사진 속 얼굴을
-/// 알아보기 어렵도록 일부러 점을 크게 하고 색 수도 줄인다.
+/// 로고나 캐릭터처럼 색이 단순한 그림은 원래 모양 그대로 쓴다. 사진은 그 속의
+/// 얼굴을 알아보기 어렵도록 일부러 굵은 블록과 적은 색으로 바꾸고, 원본은 버린다.
 abstract final class Workshop {
   static const int maxDots = 20; // 긴 쪽의 점 수
-  static const int minDots = 4;
+
   static const int maxBytes = 30 * 1024 * 1024;
 
-  static Future<PictureMask> load(Uint8List bytes) async {
+  static Future<WorkshopPicture> load(Uint8List bytes) async {
     if (bytes.length > maxBytes) {
       throw const WorkshopException('파일이 너무 커요. 30MB보다 작은 그림을 골라주세요.');
     }
@@ -29,7 +39,7 @@ abstract final class Workshop {
       final codec = await ui.instantiateImageCodecWithSize(
         await ui.ImmutableBuffer.fromUint8List(bytes),
         getTargetSize: (w, h) {
-          final k = min(1.0, 400 / max(w, h));
+          final k = min(1.0, 1400 / max(w, h));
           return ui.TargetImageSize(
             width: max(1, (w * k).round()),
             height: max(1, (h * k).round()),
@@ -43,19 +53,88 @@ abstract final class Workshop {
     }
     try {
       return await fromImage(image);
-    } finally {
+    } catch (_) {
       image.dispose();
+      rethrow;
     }
   }
 
-  static Future<PictureMask> fromImage(ui.Image image) async {
+  /// [image]의 정리는 결과가 맡는다. [drawing]이 null이면 알아서 구분한다.
+  static Future<WorkshopPicture> fromImage(
+    ui.Image image, {
+    bool? drawing,
+  }) async {
     final crop = await _trim(image);
-    final k = maxDots / max(crop.width, crop.height);
-    final w = (crop.width * k).round(), h = (crop.height * k).round();
-    if (w < minDots || h < minDots) {
+    if (min(crop.width, crop.height) / max(crop.width, crop.height) < .2) {
       throw const WorkshopException('그림이 너무 길쭉해요. 다른 그림을 골라주세요.');
     }
-    return PictureMask.fromDots(w, h, await _sample(image, crop, w, h));
+    if (drawing ?? await isDrawing(image, crop)) {
+      final k = min(
+        PictureMask.maxW / crop.width,
+        PictureMask.maxH / crop.height,
+      );
+      final w = (crop.width * k).round(), h = (crop.height * k).round();
+      final mask = PictureMask.sharp(w, h, await _sample(image, crop, w, h));
+      return WorkshopPicture(mask, image, crop);
+    }
+    final k = maxDots / max(crop.width, crop.height);
+    final w = (crop.width * k).round(), h = (crop.height * k).round();
+    final mask = PictureMask.fromDots(w, h, await _sample(image, crop, w, h));
+    image.dispose(); // 사진 원본은 남기지 않는다
+    return WorkshopPicture(mask);
+  }
+
+  /// 색이 단순한 그림이면 true, 사진이면 false.
+  ///
+  /// 그림은 같은 색이 넓게 이어지고 색의 가짓수가 적다. 사진은 배경이 깨끗해도
+  /// 나머지 부분의 색이 조금씩 계속 변한다. 그래서 가장 넓은 색(배경)은 빼고
+  /// 본다. 헷갈리면 사진으로 친다.
+  static Future<bool> isDrawing(ui.Image image, ui.Rect crop) async {
+    const n = 96;
+    final px = await _sample(image, crop, n, n, smooth: false);
+    int key(int i) => px[i] >> 2 << 12 | px[i + 1] >> 2 << 6 | px[i + 2] >> 2;
+    final counts = <int, int>{};
+    for (var i = 0; i < n * n * 4; i += 4) {
+      if (px[i + 3] >= 200) {
+        counts.update(key(i), (v) => v + 1, ifAbsent: () => 1);
+      }
+    }
+    if (counts.isEmpty) return false;
+    final order = counts.keys.toList()
+      ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+    final common = order.take(24).toSet();
+    // 배경색. 저장할 때 생긴 얼룩도 배경으로 본다
+    final back = [
+      (order.first >> 12 & 63) * 4 + 2,
+      (order.first >> 6 & 63) * 4 + 2,
+      (order.first & 63) * 4 + 2,
+    ];
+    var rest = 0, simple = 0, pairs = 0, flat = 0;
+    for (var y = 0; y < n; y++) {
+      for (var x = 0; x < n - 1; x++) {
+        final i = (y * n + x) * 4, j = i + 4;
+        if (px[i + 3] < 200 || _close(px, i, back)) continue;
+        rest++;
+        if (common.contains(key(i))) simple++;
+        if (px[j + 3] < 200) continue;
+        pairs++;
+        var diff = 0;
+        for (var k = 0; k < 3; k++) {
+          diff = max(diff, (px[i + k] - px[j + k]).abs());
+        }
+        if (diff <= 3) flat++;
+      }
+    }
+    // 한 가지 색뿐인 그림
+    if (rest < n * n * .01) return true;
+    return simple / rest > .72 && pairs > 0 && flat / pairs > .7;
+  }
+
+  static bool _close(List<int> px, int i, List<int> color) {
+    for (var k = 0; k < 3; k++) {
+      if ((px[i + k] - color[k]).abs() > 8) return false;
+    }
+    return true;
   }
 
   /// 그림을 w x h 점으로 줄여 색을 읽는다.
@@ -63,14 +142,19 @@ abstract final class Workshop {
     ui.Image image,
     ui.Rect src,
     int w,
-    int h,
-  ) async {
+    int h, {
+    bool smooth = true,
+  }) async {
     final rec = ui.PictureRecorder();
     ui.Canvas(rec).drawImageRect(
       image,
       src,
       ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
-      ui.Paint()..filterQuality = ui.FilterQuality.medium,
+      ui.Paint()
+        ..isAntiAlias = smooth
+        ..filterQuality = smooth
+            ? ui.FilterQuality.medium
+            : ui.FilterQuality.none,
     );
     final pic = rec.endRecording(), small = await pic.toImage(w, h);
     final data = await small.toByteData(
