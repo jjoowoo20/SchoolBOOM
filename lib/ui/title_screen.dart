@@ -14,6 +14,7 @@ import 'shop_screen.dart';
 import 'story_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'workshop_screen.dart';
 
 class TitleScreen extends StatefulWidget {
   const TitleScreen({super.key, required this.assets});
@@ -98,6 +99,15 @@ class _TitleScreenState extends State<TitleScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _openWorkshop() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => WorkshopScreen(assets: widget.assets),
+      ),
+    );
+    if (mounted) setState(() {});
   }
 
   Future<void> _openChallenges() async {
@@ -188,6 +198,8 @@ class _TitleScreenState extends State<TitleScreen> {
                       const SizedBox(height: 10),
                       _stageList(wide),
                       _customList(wide),
+                      const SizedBox(height: 10),
+                      BoardButton('워크샵: 내 그림 부수기', onPressed: _openWorkshop),
                       const SizedBox(height: 16),
                       _wallet(),
                       const SizedBox(height: 6),

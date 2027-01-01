@@ -27,7 +27,11 @@ class SchoolArt {
   static Future<SchoolArt> paint(Stage stage, {double scale = artScale}) async {
     final rec = ui.PictureRecorder();
     final canvas = Canvas(rec)..scale(scale);
-    _paintSchool(canvas, School.build(stage));
+    if (stage.picture case final p?) {
+      _paintPicture(canvas, stage, p);
+    } else {
+      _paintSchool(canvas, School.build(stage));
+    }
     _paintCracks(canvas);
     final pic = rec.endRecording();
     final image = await pic.toImage(
@@ -36,6 +40,23 @@ class SchoolArt {
     );
     pic.dispose();
     return SchoolArt._(stage, image);
+  }
+}
+
+/// 도트 그림. 점마다 블록처럼 밝고 어두운 모서리를 준다.
+void _paintPicture(Canvas c, Stage st, PictureMask p) {
+  final top = rows - p.h, n = p.dot, edge = n * .09;
+  for (var y = 0; y < p.h; y += n) {
+    for (var x = 0; x < p.w; x += n) {
+      final color = p.colors[y * p.w + x];
+      if (color == 0) continue;
+      final gx = st.left + x, gy = top + y;
+      _rect(c, gx, gy, n, n, Color(color));
+      _rect(c, gx, gy, n, edge, const Color(0x40FFFFFF));
+      _rect(c, gx, gy, edge, n, const Color(0x26FFFFFF));
+      _rect(c, gx, gy + n - edge, n, edge, const Color(0x33000000));
+      _rect(c, gx + n - edge, gy, edge, n, const Color(0x1F000000));
+    }
   }
 }
 

@@ -23,6 +23,12 @@ class Level {
   factory Level.custom(CustomSchool c) =>
       Level._(c.toStage(), 'c${c.id}', custom: true);
 
+  /// 내 그림을 부수는 판.
+  factory Level.workshop(Stage stage) =>
+      Level._(stage, 'workshop', custom: true);
+
+  bool get workshop => stage.picture != null;
+
   factory Level.story(Chapter c) => Level._(
     c.stage,
     's${c.number}',
@@ -43,7 +49,7 @@ class Level {
 
   final Stage stage;
   final String recordId; // 최고 점수를 저장하는 이름
-  final bool custom;
+  final bool custom; // 직접 만든 학교나 내 그림. 코인을 절반만 준다
   final Chapter? chapter;
   final Challenge? challenge;
 

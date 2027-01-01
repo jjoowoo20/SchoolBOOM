@@ -466,7 +466,7 @@ class _GameScreenState extends State<GameScreen>
         BoardButton('계속하기', primary: true, onPressed: _resume),
         BoardButton('처음부터', onPressed: _restart),
         BoardButton('여기서 끝내기', onPressed: _finish),
-        BoardButton('학교 고르기', onPressed: _home),
+        BoardButton(_level.workshop ? '그림 바꾸기' : '학교 고르기', onPressed: _home),
       ],
     ),
   );

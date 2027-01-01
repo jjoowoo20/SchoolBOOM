@@ -79,3 +79,16 @@ desktop.ini
 
 # 테스트가 실패할 때 생기는 이미지
 **/failures/
+
+# 워크샵을 시험할 때 쓴 내 그림과 사진
+/my_images/
+/workshop_images/
+*.heic
+*.HEIC
+
+# 임시로 만든 파일
+/tmp/
+*.tmp
+*.bak
+test/tmp_*.dart
+tool/_*.dart

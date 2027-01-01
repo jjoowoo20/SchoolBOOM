@@ -6,6 +6,8 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>워크샵에서 부술 그림을 고를 때 사용해요.</string>
 	<key>CFBundleDisplayName</key>
 	<string>학교 부수기</string>
 	<key>CFBundleExecutable</key>

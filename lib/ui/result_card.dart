@@ -39,7 +39,7 @@ class ResultCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = engine, mission = level.mission;
     final result = mission == null
-        ? gradeFor(g.percent)
+        ? gradeFor(g.percent, picture: level.workshop)
         : g.passed
         ? (grade: '합', note: level.ending)
         : (grade: '재', note: _failNote(g));
@@ -151,7 +151,7 @@ class ResultCard extends StatelessWidget {
                   Expanded(
                     child: BoardButton(
                       mission == null
-                          ? '학교 고르기'
+                          ? (level.workshop ? '그림 바꾸기' : '학교 고르기')
                           : (level.challenge == null ? '챕터 고르기' : '챌린지 고르기'),
                       color: Palette.ink,
                       onPressed: onHome,

@@ -55,6 +55,12 @@ class School {
       grid[y * cols + x] = Cell(m, color, x, y, st.tough)..block = block;
     }
 
+    if (st.picture case final p?) {
+      for (var i = 0; i < p.colors.length; i++) {
+        if (p.colors[i] == 0) continue;
+        put(st.left + i % p.w, rows - p.h + i ~/ p.w, Mat.wall, p.colors[i]);
+      }
+    }
     for (final (bi, b) in st.blocks.indexed) {
       block = bi;
       final top = rows - b.floors * floorH;

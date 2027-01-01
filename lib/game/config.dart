@@ -78,6 +78,61 @@ class Boss {
   final bool seize; // 쓰던 도구를 잠깐 압수
 }
 
+/// 학교 대신 부술 도트 그림. 칸마다 색이 있고, 0이면 빈칸이다.
+class PictureMask {
+  const PictureMask(this.w, this.h, this.dot, this.colors);
+  final int w, h, dot; // dot: 점 하나가 차지하는 칸 수
+  final List<int> colors;
+  int get count => colors.where((c) => c != 0).length;
+
+  static const int maxW = 90, maxH = 56; // 칸 수
+  static const int plankColor = 0xFFB98A55;
+
+  /// 도트 그림에 쓰는 색. 가장 가까운 색으로 바꾼다.
+  static const palette = [
+    0xFF1B1420, 0xFF4A4A55, 0xFF8A8F98, 0xFFC9CED4, 0xFFFFFFFF, //
+    0xFFB3261A, 0xFFE0402B, 0xFFFF8FA3, 0xFFFF9D2E, 0xFFFFD84D,
+    0xFF2F7D3B, 0xFF6DB85F, 0xFFB5E08A, 0xFF1F4FA3, 0xFF4DA3E0,
+    0xFF9BE9FF, 0xFF5B2F8A, 0xFFB86BFF, 0xFF6B4226, 0xFFE8B98A,
+  ];
+
+  /// 점 dw x dh개의 RGBA로 만든다. 투명한 점은 비우되, 공중에 뜨는 곳이 없도록
+  /// 그림 아래의 빈 점은 나무판으로 받친다.
+  factory PictureMask.fromDots(int dw, int dh, List<int> px) {
+    final a = maxW ~/ dw, b = maxH ~/ dh, dot = a < b ? a : b;
+    final w = dw * dot, h = dh * dot, colors = List.filled(w * h, 0);
+    for (var x = 0; x < dw; x++) {
+      var started = false;
+      for (var y = 0; y < dh; y++) {
+        final p = (y * dw + x) * 4, solid = px[p + 3] >= 110;
+        started |= solid;
+        if (!started) continue;
+        final color = solid
+            ? _nearest(px[p], px[p + 1], px[p + 2])
+            : plankColor;
+        for (var i = 0; i < dot * dot; i++) {
+          colors[(y * dot + i ~/ dot) * w + x * dot + i % dot] = color;
+        }
+      }
+    }
+    return PictureMask(w, h, dot, colors);
+  }
+
+  static int _nearest(int r, int g, int b) {
+    var best = palette.first, near = 1 << 30;
+    for (final c in palette) {
+      final dr = (c >> 16 & 255) - r, dg = (c >> 8 & 255) - g;
+      final db = (c & 255) - b;
+      final d = dr * dr * 3 + dg * dg * 6 + db * db;
+      if (d < near) {
+        near = d;
+        best = c;
+      }
+    }
+    return best;
+  }
+}
+
 /// 챌린지에서 부수면 안 되는 건물.
 enum Guard {
   gym('체육관'),
@@ -116,6 +171,7 @@ class Stage {
     this.build = Build.brick,
     this.bots = 0,
     this.boss,
+    this.picture,
     String? sign,
   }) : sign = sign ?? name;
   final String name, desc;
@@ -128,12 +184,17 @@ class Stage {
   final Build build;
   final int bots; // 돌아다니는 수리 로봇 수
   final Boss? boss;
+  final PictureMask? picture; // 있으면 학교 대신 이 그림을 부순다
 
-  int get left => blocks.first.x;
-  int get right => blocks.map((b) => b.x + b.w).reduce((a, b) => a > b ? a : b);
-  int get top => blocks
-      .map((b) => rows - b.floors * floorH - 6)
-      .reduce((a, b) => a < b ? a : b);
+  int get left => picture != null ? (cols - picture!.w) ~/ 2 : blocks.first.x;
+  int get right => picture != null
+      ? left + picture!.w
+      : blocks.map((b) => b.x + b.w).reduce((a, b) => a > b ? a : b);
+  int get top => picture != null
+      ? rows - picture!.h - 3
+      : blocks
+            .map((b) => rows - b.floors * floorH - 6)
+            .reduce((a, b) => a < b ? a : b);
 }
 
 const stages = [
@@ -316,7 +377,22 @@ enum Sfx {
 }
 
 /// 파괴율에 따른 성적.
-({String grade, String note}) gradeFor(int pct) => switch (pct) {
+({String grade, String note}) gradeFor(int pct, {bool picture = false}) {
+  final grade = _schoolGrade(pct);
+  if (!picture) return grade;
+  return (
+    grade: grade.grade,
+    note: switch (pct) {
+      >= 95 => '흔적도 없이 사라졌어요!',
+      >= 80 => '거의 알아볼 수 없어요.',
+      >= 60 => '절반은 넘게 부쉈어요.',
+      >= 40 => '아직 뭔지 알아보겠어요.',
+      _ => '그림이 너무 멀쩡해요.',
+    },
+  );
+}
+
+({String grade, String note}) _schoolGrade(int pct) => switch (pct) {
   >= 95 => (grade: '수', note: '남은 게 없네요. 완벽합니다.'),
   >= 80 => (grade: '우', note: '거의 다 부쉈어요. 조금만 더!'),
   >= 60 => (grade: '미', note: '절반은 넘겼어요. 1층부터 노려보세요.'),

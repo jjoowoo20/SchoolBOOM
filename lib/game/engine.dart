@@ -865,7 +865,9 @@ class Engine {
     if (cleared && !free) bonus = max(0, time).ceil() * 300;
     sound(Sfx.bell);
     final word = !cleared
-        ? (goal == null ? '수업 끝!' : (time > 0 ? '실패!' : '시간 끝!'))
+        ? (goal != null
+              ? (time > 0 ? '실패!' : '시간 끝!')
+              : (stage.picture == null ? '수업 끝!' : '작업 끝!'))
         : (percent >= 100 ? '완전 철거!' : '목표 달성!');
     addText(word, worldW / 2, sky + 170, 84, 0xFFFFD84D);
   }
