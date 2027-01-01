@@ -5,6 +5,8 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1 # Git Bash가 /SchoolBOOM/을 윈도우 경로로 바꾸지 않게
 # 시험용 서버가 쓰는 build/web은 건드리지 않게 따로 만든다
 out=build/web_deploy
+# 새로 추가한 패키지가 빠진 예전 목록을 다시 쓰는 일이 있어서 캐시를 지운다
+rm -rf .dart_tool/flutter_build
 flutter build web --release --no-wasm-dry-run --base-href /SchoolBOOM/ --output "$out"
 unset MSYS_NO_PATHCONV
 grep -q 'base href="/SchoolBOOM/"' "$out/index.html"
