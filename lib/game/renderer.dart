@@ -474,6 +474,30 @@ class WorldRenderer {
         c.translate(e.x, e.y);
         c.rotate(e.t * 9);
         _paintDish(c, e.dish);
+      case Wrecker():
+        final o = Offset(e.x, e.y), hook = Offset(e.tx, e.ty - Wrecker.cable);
+        final rope = _s(0xFF3A3F45, 4.5);
+        if (e.hit) {
+          // 치고 돌아갈 때는 서서히 위로 걷힌다
+          c.translate(0, -pow(e.t / Wrecker.back, 3) * 900);
+        } else {
+          for (var i = 1; i < 4; i++) {
+            final a = e.angle - e.dir * i * .09;
+            c.drawCircle(
+              Offset(
+                e.tx + sin(a) * Wrecker.cable,
+                e.ty - Wrecker.cable + cos(a) * Wrecker.cable,
+              ),
+              Wrecker.radius,
+              Paint()..color = Color.fromRGBO(75, 83, 91, .28 - i * .07),
+            );
+          }
+        }
+        c.drawLine(hook - const Offset(0, 2000), hook, rope);
+        c.drawLine(hook, o, rope);
+        c.drawCircle(o, Wrecker.radius, _f(0xFF3B434B));
+        c.drawCircle(o, Wrecker.radius - 3, _f(0xFF59646E));
+        c.drawCircle(o - const Offset(10, 10), 8, _f(0xFFA9B5BF));
       case Tornado():
         for (var i = 0; i < 26; i++) {
           final h = i / 25,
@@ -974,18 +998,6 @@ class WorldRenderer {
       c.drawRect(const Rect.fromLTWH(-64, -58, 28, 62), _f(0xFF8D99A3));
       c.drawRect(const Rect.fromLTWH(-64, -8, 28, 12), _f(0xFF5F6B75));
       c.restore();
-    }
-    if (g.ball case final b?) {
-      final hook = Offset(b.ax, b.ay), o = Offset(b.x, b.y);
-      final rope = _s(0xFF3A3F45, 4);
-      c.drawLine(Offset(b.ax, -3000), hook, rope);
-      c.drawLine(hook, o, rope);
-      c.drawRect(
-        Rect.fromCenter(center: hook, width: 22, height: 18),
-        _f(0xFFFFD84D),
-      );
-      c.drawCircle(o, WreckingBall.radius, _f(0xFF4B535B));
-      c.drawCircle(o - const Offset(9, 9), 7, _f(0xFF8D99A3));
     }
     if (g.tool == Tool.laser) {
       final u = Offset(g.ufoX, g.ufoY);

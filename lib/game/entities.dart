@@ -474,3 +474,52 @@ class Lunch extends Entity {
     return false;
   }
 }
+
+/// 크레인 줄에 매달려 날아와 누른 곳을 한 번 세게 치는 철거공.
+class Wrecker extends Entity {
+  Wrecker(this.tx, this.ty, this.dir);
+  static const double radius = 30, cable = 460;
+  static const double swing = .3, back = .5; // 날아오는 시간, 튕겨 돌아가는 시간
+  final double tx, ty;
+  final int dir; // 1이면 왼쪽에서 날아온다
+  double t = 0;
+  bool hit = false;
+
+  /// 줄의 기울기. 누른 곳에서 0이 된다.
+  double get angle {
+    if (!hit) {
+      final k = t / swing;
+      return -dir * 1.25 * (1 - k * k);
+    }
+    final k = min(1.0, t / back);
+    return -dir * .9 * sin(k * pi / 2);
+  }
+
+  double get x => tx + sin(angle) * cable;
+  double get y => ty - cable + cos(angle) * cable;
+
+  @override
+  bool step(Engine g, double dt) {
+    t += dt;
+    if (hit) return t < back;
+    if (t < swing) return true;
+    hit = true;
+    t = 0;
+    final reach = g.reach(Tool.ball);
+    final dmg = max(10, 1.5 * g.stage.tough) * g.power(Tool.ball);
+    // 맞은 곳과 그 안쪽까지 움푹 파인다
+    final n =
+        g.blast(tx, ty, 58 * reach, dmg, push: 300, bx: dir * 260) +
+        g.blast(tx + dir * 34, ty, 44 * reach, dmg, push: 200, bx: dir * 260);
+    g.addShake(n > 0 ? 11 : 3);
+    if (n > 0) {
+      g.sound(Sfx.boom);
+      g.entities.add(Boom(tx, ty, 46, 0xFFFFF1D2));
+      if (g.chance(.5)) g.addText('쿵!', tx, ty - 60, 46, 0xFFFFFFFF);
+      for (var i = 0; i < 4; i++) {
+        g.addDust(tx + g.rnd(-40, 40), ty + g.rnd(-40, 40), g.rnd(20, 38));
+      }
+    }
+    return true;
+  }
+}

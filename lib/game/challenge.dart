@@ -118,9 +118,9 @@ const _rows = [
   ),
   _Row(
     '연쇄왕',
-    '끊기지 않게 계속 부숴서 900연쇄를 만드세요.',
+    '끊기지 않게 계속 부숴서 1,000연쇄를 만드세요.',
     '손이 안 보였어요!',
-    Trial(tools: {Tool.ball, Tool.laser, Tool.bomb}, streak: 900),
+    Trial(tools: {Tool.ball, Tool.laser, Tool.bomb}, streak: 1000),
     goal: 60,
     time: 38,
     tough: 6,

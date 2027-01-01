@@ -26,6 +26,7 @@ Engine play(Stage s, int? goal, Map<Tool, int> levels, int seed) {
     Tool.lunch,
     Tool.chalk,
     Tool.bomb,
+    Tool.ball,
   ].where(g.unlocked).toList();
   // 약점인 도구를 먼저 쓴다
   int rank(Tool t) => -affinity(s.build, t);

@@ -24,7 +24,7 @@ Engine attempt(Challenge c, int seed) {
   for (var t = 0; g.phase == Phase.play; t++) {
     if (hold > 0) {
       hold--;
-      if (g.tool == Tool.laser || g.tool == Tool.ball) {
+      if (g.tool == Tool.laser) {
         g.pointerMove(g.px + sweep, g.py);
         // 지켜야 하는 건물에 닿기 전에 멈춘다
         if (g.trial?.guard != null && _nearGuard(g, g.px, g.py, 40)) hold = 0;
@@ -58,9 +58,7 @@ Engine attempt(Challenge c, int seed) {
           g
             ..select(k)
             ..pointerDown(x, y);
-          hold = k == Tool.laser
-              ? 130
-              : (k == Tool.ball ? 90 : (k == Tool.hammer ? 18 : 1));
+          hold = k == Tool.laser ? 130 : (k == Tool.hammer ? 18 : 1);
           sweep = k == Tool.laser
               ? (rng.nextBool() ? 4 : -4)
               : (rng.nextBool() ? 14 : -14);

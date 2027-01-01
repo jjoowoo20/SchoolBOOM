@@ -62,12 +62,6 @@ class FloatText {
   double t = 0;
 }
 
-class WreckingBall {
-  WreckingBall(this.ax, this.ay) : x = ax, y = ay + cable;
-  static const double cable = 170, radius = 27;
-  double ax, ay, x, y, vx = 0, vy = 0;
-}
-
 /// 게임 규칙과 물리. 그리기와 분리돼 있어 테스트에서 화면 없이 돌릴 수 있다.
 class Engine {
   Engine(
@@ -139,7 +133,7 @@ class Engine {
   double _hold = 0;
   double? hammerT;
   double hammerX = 0, hammerY = 0;
-  WreckingBall? ball;
+
   bool laserOn = false;
   double laserEnergy = 1;
   double? _laserX, _laserY;
@@ -668,7 +662,7 @@ class Engine {
     if (hazards.seized(tool)) return;
     final x = px, y = py;
     if (tool == Tool.hammer) return _swing();
-    if (tool == Tool.ball || cooldowns[tool.index] > 0) return;
+    if (cooldowns[tool.index] > 0) return;
     if (usesLeft case final n?) {
       if (n <= 0) return;
       usesLeft = n - 1;
@@ -682,6 +676,9 @@ class Engine {
     cooldowns[tool.index] = maxCooldown(tool);
     _tellAffinity();
     switch (tool) {
+      case Tool.ball:
+        entities.add(Wrecker(x, min(y, ground - 24), x < worldW / 2 ? 1 : -1));
+        sound(Sfx.whoosh, .7);
       case Tool.bomb:
         entities.add(Bomb(x, min(y, ground - 12)));
       case Tool.chalk:
@@ -763,7 +760,7 @@ class Engine {
       case Tool.hole:
         entities.add(BlackHole(x, min(y, ground - 30)));
         sound(Sfx.whoosh);
-      case Tool.hammer || Tool.ball || Tool.laser:
+      case Tool.hammer || Tool.laser:
         break;
     }
   }
@@ -793,7 +790,7 @@ class Engine {
           px,
           py,
           30 * reach(Tool.hammer),
-          5.5 * power(Tool.hammer),
+          7 * power(Tool.hammer),
           push: 170,
         ) >
         0) {
@@ -847,68 +844,6 @@ class Engine {
     sound(Sfx.laser, .5);
   }
 
-  void _stepBall(double dt) {
-    if (tool != Tool.ball || hazards.seized(Tool.ball)) {
-      ball = null;
-      return;
-    }
-    const cable = WreckingBall.cable, r = WreckingBall.radius;
-    final ty = py - cable, b = ball ??= WreckingBall(px, ty);
-    final k = min(1, dt * 13);
-    b.ax += (px - b.ax) * k;
-    b.ay += (ty - b.ay) * k;
-    b.vy += gravity * 2.6 * dt;
-    b.x += b.vx * dt;
-    b.y += b.vy * dt;
-    var dx = b.x - b.ax, dy = b.y - b.ay;
-    final d = sqrt(dx * dx + dy * dy);
-    if (d > cable) {
-      // 줄 길이 유지: 바깥으로 나가는 속도를 없앤다
-      dx /= d;
-      dy /= d;
-      final over = d - cable;
-      b.x -= dx * over;
-      b.y -= dy * over;
-      b.vx -= dx * over / dt * .55;
-      b.vy -= dy * over / dt * .55;
-      final out = b.vx * dx + b.vy * dy;
-      if (out > 0) {
-        b.vx -= dx * out;
-        b.vy -= dy * out;
-      }
-    }
-    b.vx *= 1 - 1.5 * dt;
-    b.vy *= 1 - 1.5 * dt;
-    var speed = sqrt(b.vx * b.vx + b.vy * b.vy);
-    if (speed > 1500) {
-      b.vx *= 1500 / speed;
-      b.vy *= 1500 / speed;
-      speed = 1500;
-    }
-    if (b.y > ground - r) {
-      b.y = ground - r;
-      b.vy *= -.25;
-    }
-    if (speed > 170) {
-      final n = blast(
-        b.x,
-        b.y,
-        (r + 7) * reach(Tool.ball),
-        speed / 75 * power(Tool.ball),
-        push: 80,
-        bx: b.vx * .4,
-        by: b.vy * .4,
-      );
-      if (n > 0) {
-        final s = max(.72, 1 - n * .018);
-        b.vx *= s;
-        b.vy *= s;
-        addShake(min(9, n * .7));
-        sound(n > 5 ? Sfx.boom : Sfx.crack, .7);
-      }
-    }
-  }
-
   // ───────── 한 단계 진행 ─────────
   bool passed = false; // 목표를 넘겼거나 다 부쉈다
 
@@ -926,7 +861,6 @@ class Engine {
     passed = cleared;
     phase = Phase.ending;
     down = laserOn = false;
-    ball = null;
     _endT = 2.1;
     if (cleared && !free) bonus = max(0, time).ceil() * 300;
     sound(Sfx.bell);
@@ -947,7 +881,6 @@ class Engine {
         _hold -= dt;
         if (down && tool == Tool.hammer) _swing();
         _stepLaser(dt);
-        _stepBall(dt);
         hazards.step(dt);
         if (!free) {
           final before = time.ceil();
