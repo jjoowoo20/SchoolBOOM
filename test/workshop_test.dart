@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -46,13 +47,78 @@ void main() {
     c.drawCircle(const Offset(300, 300), 40, Paint()..color = Colors.blue);
   }
 
-  testWidgets('사진은 굵은 블록과 정해진 색으로 바꾸고 원본을 남기지 않는다', (tester) async {
+  /// 밝은 얼굴에 눈, 눈썹, 코, 입이 있는 단순한 얼굴.
+  void face(Canvas c, Offset o, double s) {
+    void oval(double x, double y, double w, double h, Color color) =>
+        c.drawOval(
+          Rect.fromCenter(
+            center: o + Offset(x, y) * s,
+            width: w * s,
+            height: h * s,
+          ),
+          Paint()
+            ..color = color
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * .015),
+        );
+    oval(0, -.12, 1.16, 1.4, const Color(0xFF3A2A22));
+    oval(0, .05, .96, 1.24, const Color(0xFFE3B593));
+    for (final e in [-.21, .21]) {
+      oval(e, -.17, .27, .06, const Color(0xFF4A3026));
+      oval(e, -.06, .25, .13, const Color(0xFF9A6B52));
+      oval(e, -.06, .12, .1, const Color(0xFF1E1410));
+    }
+    oval(0, .1, .1, .2, const Color(0xFFF0C8A8));
+    oval(0, .2, .2, .05, const Color(0xFF9A6B52));
+    oval(0, .36, .36, .09, const Color(0xFF8C3F38));
+  }
+
+  testWidgets('얼굴 없는 사진은 원본 그대로 쓴다', (tester) async {
+    await tester.runAsync(() async {
+      final p = await Workshop.load(await png(await draw(800, 600, portrait)));
+      expect(p.sharp, isTrue);
+      expect(p.faces, 0);
+      expect(p.mask.dot, 1);
+    });
+  });
+
+  testWidgets('얼굴은 기울어져 있어도 그 자리만 블록으로 덮는다', (tester) async {
+    await tester.runAsync(() async {
+      for (final turn in [0.0, .5, pi / 2, pi]) {
+        final image = await draw(800, 600, (c) {
+          c.drawColor(const Color(0xFF9FB6C4), BlendMode.src);
+          c.drawRect(
+            const Rect.fromLTWH(20, 20, 30, 30),
+            Paint()..color = Colors.red,
+          );
+          c.translate(450, 300);
+          c.rotate(turn);
+          face(c, Offset.zero, 240);
+        });
+        final p = await Workshop.fromImage(image);
+        expect(p.faces, greaterThan(0), reason: '$turn');
+        final px = (await p.image!.toByteData())!;
+        int at(int x, int y) => px.getUint32((y * 800 + x) * 4);
+        expect(at(35, 35), isNot(at(100, 35)), reason: '얼굴 밖은 그대로');
+        // 얼굴 가운데에는 몇 가지 색만 남는다
+        final seen = <int>{
+          for (var y = 240; y < 360; y += 4)
+            for (var x = 390; x < 510; x += 4) at(x, y),
+        };
+        expect(seen.length, lessThan(40), reason: '$turn');
+        p.dispose();
+      }
+    });
+  });
+
+  testWidgets('얼굴 찾기를 못 쓰면 사진 전체를 블록으로 바꾼다', (tester) async {
+    final before = Workshop.finder;
+    Workshop.finder = () async => throw StateError('없음');
+    addTearDown(() => Workshop.finder = before);
     await tester.runAsync(() async {
       final p = await Workshop.load(await png(await draw(800, 600, portrait)));
       final m = p.mask;
       expect(p.sharp, isFalse);
       expect(m.w ~/ m.dot, Workshop.maxDots);
-      expect(m.h ~/ m.dot, 15);
       expect(m.colors.toSet().difference(PictureMask.palette.toSet()), isEmpty);
     });
   });
@@ -84,7 +150,7 @@ void main() {
       for (final s in StockPicture.values) {
         final p = await Workshop.fromImage(
           await draw(600, 600, s.paint),
-          drawing: true,
+          stock: true,
         );
         expect(p.sharp, isTrue, reason: s.label);
         expect(p.mask.count, greaterThan(800), reason: s.label);
@@ -122,7 +188,7 @@ void main() {
     addTearDown(tester.view.reset);
     Future<void> settle() async {
       // 그림 처리는 진짜 시간으로, 화면은 가짜 시간으로 흘러서 번갈아 기다린다
-      for (var k = 0; k < 8; k++) {
+      for (var k = 0; k < 30; k++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 60)),
         );

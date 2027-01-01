@@ -176,9 +176,8 @@
 <img src="docs/images/workshop.png" alt="0점 시험지, 알람시계, 월요일 달력, 숙제 더미, 수박, 로봇을 부수는 장면">
 
 - **기본 그림:** 0점 시험지, 알람시계, 월요일 달력, 숙제 더미, 수박, 로봇
-- **로고, 캐릭터, 직접 그린 그림**은 원래 모양 그대로 선명하게 나와요. 배경이 투명한 PNG는 모양대로 만들어지고, 떠 있는 부분은 나무판이 받쳐줘요.
-- **사진**은 굵은 블록(긴 쪽 20개)과 20가지 색으로 바뀌어요. 사진 속 얼굴을 알아보기 어렵게 하려고 일부러 그렇게 만들었어요.
-- 그림인지 사진인지는 색이 얼마나 단순한지 보고 알아서 구분해요.
+- **사진과 그림**은 원래 모양 그대로 나와요. 배경이 투명한 PNG는 모양대로 만들어지고, 떠 있는 부분은 나무판이 받쳐줘요.
+- **얼굴**은 그 자리만 굵은 블록으로 가려져요. 누구나 들어올 수 있는 게임이라 남의 얼굴로 장난치지 못하게 했어요. 얼굴이 아닌 곳을 가리거나, 옆모습을 놓칠 때도 있어요.
 - **그림은 기기 안에서만 쓰고 인터넷에 올리지 않아요.** 다른 사람 사진은 꼭 허락받고 쓰세요.
 
 ## 도구 15개
@@ -262,13 +261,14 @@
 | `lib/game/story.dart` | 스토리 50챕터와 난이도 표 |
 | `lib/game/challenge.dart` | 챌린지 20개와 조건 |
 | `lib/game/workshop.dart`, `stock_pictures.dart` | 고른 그림을 부술 수 있게 바꾸기, 기본 그림 |
+| `lib/game/face_finder.dart` | 사진에서 얼굴 찾기 |
 | `lib/game/school.dart` | 학교를 칸으로 만들기 |
 | `lib/game/engine.dart`, `entities.dart` | 게임 규칙, 물리, 도구의 움직임 |
 | `lib/game/hazards.dart` | 수리 로봇과 보스의 능력 |
 | `lib/game/renderer.dart`, `school_art.dart` | 화면 그리기 |
 | `lib/data/records.dart` | 코인, 도구, 별, 점수 저장 |
 | `lib/ui/` | 메뉴, 게임, 창고, 성적표 화면 |
-| `test/` | 자동 테스트 62개 |
+| `test/` | 자동 테스트 64개 |
 | `tool/balance.dart`, `challenge_check.dart` | 자동 플레이로 난이도 재기 |
 | `web_prototype/` | 처음에 HTML로 만든 초안 |
 
@@ -443,5 +443,7 @@ flutter run -d chrome
 게임에 나오는 학교는 모두 지어낸 곳이고, 방학이라 텅 비어 있어요.
 
 제목 글꼴: [Black Han Sans](https://fonts.google.com/specimen/Black+Han+Sans) (SIL OFL 1.1)
+
+얼굴 찾기: [pico](https://github.com/nenadmarkus/pico)의 방식과 `facefinder` 데이터 (MIT, [라이선스](assets/face/LICENSE))
 
 </div>

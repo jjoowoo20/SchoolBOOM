@@ -60,7 +60,7 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
     final drawn = rec.endRecording(), size = StockPicture.size.round();
     final image = await drawn.toImage(size, size);
     drawn.dispose();
-    return Workshop.fromImage(image, drawing: true);
+    return Workshop.fromImage(image, stock: true);
   });
 
   Future<void> _load(Future<WorkshopPicture?> Function() read) async {
@@ -158,13 +158,15 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
               ),
               const SizedBox(height: 6),
               _frame(),
-              if (_picture != null && !_picture!.sharp)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
+              if (_picture case final p? when !p.sharp || p.faces > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                    '사진이라서 블록으로 바꿨어요. 색이 단순한 그림은 선명하게 나와요.',
+                    p.sharp
+                        ? '얼굴처럼 보이는 곳은 블록으로 가렸어요.'
+                        : '얼굴 찾기를 쓸 수 없어서 전체를 블록으로 바꿨어요.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Palette.yellow, fontSize: 14),
+                    style: const TextStyle(color: Palette.yellow, fontSize: 14),
                   ),
                 ),
               const SizedBox(height: 10),
@@ -261,7 +263,7 @@ class _WorkshopScreenState extends State<WorkshopScreen> {
           ? SchoolPicture(preview)
           : const Center(
               child: Text(
-                '내 그림을 고르거나\n아래 기본 그림을 눌러보세요.\n\n로고, 캐릭터, 직접 그린 그림은 선명하게,\n사진은 굵은 블록으로 나와요.',
+                '내 그림을 고르거나\n아래 기본 그림을 눌러보세요.\n\n사진과 그림은 원래 모양 그대로,\n얼굴만 굵은 블록으로 가려져요.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Palette.ink,
